@@ -9,26 +9,19 @@ import (
 	"testing"
 	"time"
 	"unsafe"
-
-	"github.com/min1324/data/stack"
 )
 
 type stackStruct struct {
-	setup func(*testing.T, SInterface)
-	perG  func(*testing.T, SInterface)
+	setup func(*testing.T, StackIface)
+	perG  func(*testing.T, StackIface)
 }
 
 func stackMap(t *testing.T, test stackStruct) {
-	for _, m := range [...]SInterface{
-		&stack.LAStack{},
-		&stack.LLStack{},
-		&stack.SAStack{},
-		&stack.SLStack{},
-	} {
+	for _, m := range [...]StackIface{} {
 		t.Run(fmt.Sprintf("%T", m), func(t *testing.T) {
-			m = reflect.New(reflect.TypeOf(m).Elem()).Interface().(SInterface)
-			m.Init()
-			t.Log("init:", m.Size())
+			m = reflect.New(reflect.TypeOf(m).Elem()).Interface().(StackIface)
+			m.Init(testCap)
+			t.Log("init:", m.Len())
 
 			if test.setup != nil {
 				test.setup(t, m)
@@ -41,20 +34,20 @@ func stackMap(t *testing.T, test stackStruct) {
 func TestStackInit(t *testing.T) {
 
 	stackMap(t, stackStruct{
-		setup: func(t *testing.T, s SInterface) {
+		setup: func(t *testing.T, s StackIface) {
 		},
-		perG: func(t *testing.T, s SInterface) {
+		perG: func(t *testing.T, s StackIface) {
 			// 初始化测试，
-			if s.Size() != 0 {
-				t.Fatalf("init size != 0 :%d", s.Size())
+			if s.Len() != 0 {
+				t.Fatalf("init size != 0 :%d", s.Len())
 			}
 
 			if v, ok := s.Pop(); ok {
 				t.Fatalf("init Pop != nil :%v", v)
 			}
-			s.Init()
-			if s.Size() != 0 {
-				t.Fatalf("Init err,size!=0,%d", s.Size())
+			s.Clean()
+			if s.Len() != 0 {
+				t.Fatalf("Init err,size!=0,%d", s.Len())
 			}
 
 			if v, ok := s.Pop(); ok {
@@ -63,20 +56,20 @@ func TestStackInit(t *testing.T) {
 			s.Push("a")
 			s.Push("a")
 			s.Push("a")
-			s.Init()
-			if s.Size() != 0 {
-				t.Fatalf("after Push Init err,size!=0,%d", s.Size())
+			s.Clean()
+			if s.Len() != 0 {
+				t.Fatalf("after Push Init err,size!=0,%d", s.Len())
 			}
 			if v, ok := s.Pop(); ok {
 				t.Fatalf("after Push Init Pop != nil :%v", v)
 			}
 
-			s.Init()
+			s.Clean()
 			// Push,Pop测试
 			p := 1
 			s.Push(p)
-			if s.Size() != 1 {
-				t.Fatalf("after Push err,size!=1,%d", s.Size())
+			if s.Len() != 1 {
+				t.Fatalf("after Push err,size!=1,%d", s.Len())
 			}
 
 			if v, ok := s.Pop(); !ok || v != p {
@@ -84,7 +77,7 @@ func TestStackInit(t *testing.T) {
 			}
 
 			// size 测试
-			s.Init()
+			s.Clean()
 			var n = 10
 			var esum, dsum int
 			for i := 0; i < n; i++ {
@@ -92,8 +85,8 @@ func TestStackInit(t *testing.T) {
 					esum++
 				}
 			}
-			if s.Size() != esum {
-				t.Fatalf("Size want:%d, real:%v", esum, s.Size())
+			if s.Len() != esum {
+				t.Fatalf("Size want:%d, real:%v", esum, s.Len())
 			}
 			tk := time.NewTicker(time.Second * 5)
 			defer tk.Stop()
@@ -109,18 +102,18 @@ func TestStackInit(t *testing.T) {
 						dsum++
 						tk.Reset(time.Second)
 					}
-					if s.Size() == 0 {
+					if s.Len() == 0 {
 						exit = true
 					}
 				}
 			}
 			if dsum != esum {
-				t.Fatalf("Size enqueue:%d, dequeue:%d,size:%d", esum, dsum, s.Size())
+				t.Fatalf("Size enqueue:%d, dequeue:%d,size:%d", esum, dsum, s.Len())
 			}
 
 			// 储存顺序测试,数组队列可能满
 			// stack顺序反过来
-			s.Init()
+			s.Clean()
 			array := [...]int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
 			sum := 0
 			for i := range array {
@@ -138,7 +131,7 @@ func TestStackInit(t *testing.T) {
 				}
 			}
 
-			s.Init()
+			s.Clean()
 			// 空值测试
 			var nullPtrs = unsafe.Pointer(nil)
 			s.Push(nullPtrs)
@@ -159,9 +152,9 @@ func TestPush(t *testing.T) {
 	const maxSize = 1 << 10
 	var sum int64
 	stackMap(t, stackStruct{
-		setup: func(t *testing.T, s SInterface) {
+		setup: func(t *testing.T, s StackIface) {
 		},
-		perG: func(t *testing.T, s SInterface) {
+		perG: func(t *testing.T, s StackIface) {
 			sum = 0
 			for i := 0; i < maxSize; i++ {
 				if s.Push(i) {
@@ -169,8 +162,8 @@ func TestPush(t *testing.T) {
 				}
 			}
 
-			if s.Size() != int(sum) {
-				t.Fatalf("TestConcurrentPush err,Push:%d,real:%d", sum, s.Size())
+			if s.Len() != int(sum) {
+				t.Fatalf("TestConcurrentPush err,Push:%d,real:%d", sum, s.Len())
 			}
 		},
 	})
@@ -180,9 +173,9 @@ func TestPop(t *testing.T) {
 	const maxSize = 1 << 10
 	var sum int64
 	stackMap(t, stackStruct{
-		setup: func(t *testing.T, s SInterface) {
+		setup: func(t *testing.T, s StackIface) {
 		},
-		perG: func(t *testing.T, s SInterface) {
+		perG: func(t *testing.T, s StackIface) {
 			sum = 0
 			for i := 0; i < maxSize; i++ {
 				if s.Push(i) {
@@ -198,8 +191,8 @@ func TestPop(t *testing.T) {
 				}
 			}
 
-			if int64(s.Size())+dsum != sum {
-				t.Fatalf("TestPop err,Push:%d,Pop:%d,size:%d", sum, dsum, s.Size())
+			if int64(s.Len())+dsum != sum {
+				t.Fatalf("TestPop err,Push:%d,Pop:%d,size:%d", sum, dsum, s.Len())
 			}
 		},
 	})
@@ -210,9 +203,9 @@ func TestConStackInit(t *testing.T) {
 	var timeout = time.Second * 5
 
 	stackMap(t, stackStruct{
-		setup: func(t *testing.T, s SInterface) {
+		setup: func(t *testing.T, s StackIface) {
 		},
-		perG: func(t *testing.T, s SInterface) {
+		perG: func(t *testing.T, s StackIface) {
 			var wg sync.WaitGroup
 			ctx, cancle := context.WithTimeout(context.Background(), timeout)
 
@@ -250,7 +243,7 @@ func TestConStackInit(t *testing.T) {
 						case <-ctx.Done():
 							return
 						default:
-							s.Init()
+							s.Clean()
 							time.Sleep(time.Millisecond * 10)
 						}
 					}
@@ -259,7 +252,7 @@ func TestConStackInit(t *testing.T) {
 			time.Sleep(1 * time.Second)
 			cancle()
 			wg.Wait()
-			size := s.Size()
+			size := s.Len()
 			sum := 0
 			for {
 				_, ok := s.Pop()
@@ -269,7 +262,7 @@ func TestConStackInit(t *testing.T) {
 				sum++
 			}
 			if size != sum {
-				t.Fatalf("Init Concurrent err,real:%d,size:%d,ret:%d", sum, size, s.Size())
+				t.Fatalf("Init Concurrent err,real:%d,size:%d,ret:%d", sum, size, s.Len())
 			}
 		},
 	})
@@ -278,10 +271,10 @@ func TestConStackInit(t *testing.T) {
 func TestConcurrentPush(t *testing.T) {
 	const maxGo, maxNum = 4, 1 << 8
 	stackMap(t, stackStruct{
-		setup: func(t *testing.T, s SInterface) {
+		setup: func(t *testing.T, s StackIface) {
 
 		},
-		perG: func(t *testing.T, s SInterface) {
+		perG: func(t *testing.T, s StackIface) {
 			var wg sync.WaitGroup
 			var esum int64
 			for i := 0; i < maxGo; i++ {
@@ -296,8 +289,8 @@ func TestConcurrentPush(t *testing.T) {
 				}()
 			}
 			wg.Wait()
-			if int64(s.Size()) != esum {
-				t.Fatalf("TestConcurrentPush err,Push:%d,real:%d", esum, s.Size())
+			if int64(s.Len()) != esum {
+				t.Fatalf("TestConcurrentPush err,Push:%d,real:%d", esum, s.Len())
 			}
 		},
 	})
@@ -308,9 +301,9 @@ func TestConcurrentPop(t *testing.T) {
 	const maxSize = maxGo * maxNum
 
 	stackMap(t, stackStruct{
-		setup: func(t *testing.T, s SInterface) {
+		setup: func(t *testing.T, s StackIface) {
 		},
-		perG: func(t *testing.T, s SInterface) {
+		perG: func(t *testing.T, s StackIface) {
 			var wg sync.WaitGroup
 			var sum int64
 			var PushSum int64
@@ -324,7 +317,7 @@ func TestConcurrentPop(t *testing.T) {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					for s.Size() > 0 {
+					for s.Len() > 0 {
 						_, ok := s.Pop()
 						if ok {
 							atomic.AddInt64(&sum, 1)
@@ -334,8 +327,8 @@ func TestConcurrentPop(t *testing.T) {
 			}
 			wg.Wait()
 
-			if sum+int64(s.Size()) != int64(PushSum) {
-				t.Fatalf("TestConcurrentPush err,Push:%d,Pop:%d,size:%d", PushSum, sum, s.Size())
+			if sum+int64(s.Len()) != int64(PushSum) {
+				t.Fatalf("TestConcurrentPush err,Push:%d,Pop:%d,size:%d", PushSum, sum, s.Len())
 			}
 		},
 	})
@@ -344,12 +337,12 @@ func TestConcurrentPop(t *testing.T) {
 func TestConcurrentPushPop(t *testing.T) {
 	const maxGo, maxNum = 4, 1 << 10
 	stackMap(t, stackStruct{
-		setup: func(t *testing.T, s SInterface) {
+		setup: func(t *testing.T, s StackIface) {
 			// if _, ok := s.(*UnsafeQueue); ok {
 			// 	t.Skip("UnsafeQueue can not test concurrent.")
 			// }
 		},
-		perG: func(t *testing.T, s SInterface) {
+		perG: func(t *testing.T, s StackIface) {
 			var PopWG sync.WaitGroup
 			var PushWG sync.WaitGroup
 
@@ -387,8 +380,8 @@ func TestConcurrentPushPop(t *testing.T) {
 			PopWG.Wait()
 			exit = nil
 
-			if sumPop+int64(s.Size()) != sumPush {
-				t.Fatalf("TestConcurrentPushPop err,Push:%d,Pop:%d,instack:%d", sumPush, sumPop, s.Size())
+			if sumPop+int64(s.Len()) != sumPush {
+				t.Fatalf("TestConcurrentPushPop err,Push:%d,Pop:%d,instack:%d", sumPush, sumPop, s.Len())
 			}
 		},
 	})

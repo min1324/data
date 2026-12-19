@@ -1,4 +1,4 @@
-package list
+package data
 
 import (
 	"sync/atomic"

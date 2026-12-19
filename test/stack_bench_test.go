@@ -9,8 +9,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/min1324/data/stack"
 )
 
 type mapStack string
@@ -38,27 +36,19 @@ const stackMaxSize = 1 << 22 // queue max size
 const prevPushSize = 1 << 20 // queue previous Push
 
 type benchS struct {
-	setup func(*testing.B, SInterface)
-	perG  func(b *testing.B, pb *testing.PB, i int, m SInterface)
+	setup func(*testing.B, StackIface)
+	perG  func(b *testing.B, pb *testing.PB, i int, m StackIface)
 }
 
 func benchSMap(b *testing.B, benchS benchS) {
-	for _, m := range [...]SInterface{
+	for _, m := range [...]StackIface{
 		// // stack
-		&stack.LLStack{},
-		&stack.SAStack{},
-		&stack.SLStack{},
-		&stack.LAStack{},
+
 	} {
 		b.Run(fmt.Sprintf("%T", m), func(b *testing.B) {
-			m = reflect.New(reflect.TypeOf(m).Elem()).Interface().(SInterface)
-			m.Init()
-			if q, ok := m.(*stack.LAStack); ok {
-				q.InitWith(stackMaxSize)
-			}
-			if q, ok := m.(*stack.SAStack); ok {
-				q.InitWith(stackMaxSize)
-			}
+			m = reflect.New(reflect.TypeOf(m).Elem()).Interface().(StackIface)
+			m.Init(testCap)
+
 			if benchS.setup != nil {
 				benchS.setup(b, m)
 			}
@@ -69,7 +59,7 @@ func benchSMap(b *testing.B, benchS benchS) {
 			b.RunParallel(func(pb *testing.PB) {
 				id := int(atomic.AddInt64(&i, 1) - 1)
 				benchS.perG(b, pb, (id * b.N), m)
-				m.Init()
+				m.Init(testCap)
 			})
 			// free
 
@@ -79,10 +69,10 @@ func benchSMap(b *testing.B, benchS benchS) {
 
 func BenchmarkPush(b *testing.B) {
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			for ; pb.Next(); i++ {
 				m.Push(i)
 			}
@@ -94,13 +84,13 @@ func BenchmarkPop(b *testing.B) {
 	// 由于预存的数量<出队数量，无法准确测试dequeue
 	const prevsize = 1 << 20
 	benchSMap(b, benchS{
-		setup: func(b *testing.B, m SInterface) {
+		setup: func(b *testing.B, m StackIface) {
 			for i := 0; i < prevsize; i++ {
 				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			for ; pb.Next(); i++ {
 				m.Pop()
 			}
@@ -112,13 +102,13 @@ func BenchmarkMostlyPush(b *testing.B) {
 	const bit = 4
 	const mark = 1<<bit - 1
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 			for i := 0; i < prevPushSize; i++ {
 				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			for ; pb.Next(); i++ {
 				if mark == 0 {
 					m.Pop()
@@ -134,13 +124,13 @@ func BenchmarkMostlyPop(b *testing.B) {
 	const bit = 4
 	const mark = 1<<bit - 1
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 			for i := 0; i < prevPushSize; i++ {
 				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			for ; pb.Next(); i++ {
 				if i&mark == 0 {
 					m.Push(i)
@@ -155,10 +145,10 @@ func BenchmarkMostlyPop(b *testing.B) {
 func BenchmarkStackBalance(b *testing.B) {
 
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			for ; pb.Next(); i++ {
 				m.Push(1)
 				m.Pop()
@@ -174,11 +164,11 @@ func BenchmarkStackBalance(b *testing.B) {
 func BenchmarkStackCollision(b *testing.B) {
 
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 			m.Push(1)
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			for ; pb.Next(); i++ {
 				if i&1 == 0 {
 					// b.Log("Push:", m.Size(), m.Push(i), m.Size(), i)
@@ -197,13 +187,13 @@ func BenchmarkStackCollision(b *testing.B) {
 func BenchmarkStackInterlace(b *testing.B) {
 	const mark = 1<<2 - 1
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 			for i := 0; i < prevPushSize; i++ {
 				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			j := 0
 			for ; pb.Next(); i++ {
 				j += (i & mark)
@@ -220,10 +210,10 @@ func BenchmarkStackInterlace(b *testing.B) {
 func BenchmarkStackConcurrentPop(b *testing.B) {
 
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 
 		},
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			var wg sync.WaitGroup
 			exit := make(chan struct{}, 1)
 			defer func() {
@@ -253,10 +243,10 @@ func BenchmarkStackConcurrentPop(b *testing.B) {
 func BenchmarkStackConcurrentPush(b *testing.B) {
 
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 
 		},
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			var wg sync.WaitGroup
 			exit := make(chan struct{}, 1)
 			defer func() {
@@ -287,10 +277,10 @@ func BenchmarkStackConcurrentRand(b *testing.B) {
 	rand.Seed(time.Now().Unix())
 
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 
 		},
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			var wg sync.WaitGroup
 			exit := make(chan struct{}, 1)
 			var j uint64
@@ -357,10 +347,10 @@ func BenchmarkStackConMulRand(b *testing.B) {
 	}
 
 	benchSMap(b, benchS{
-		setup: func(_ *testing.B, m SInterface) {
+		setup: func(_ *testing.B, m StackIface) {
 
 		},
-		perG: func(b *testing.B, pb *testing.PB, i int, m SInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m StackIface) {
 			exit := make(chan struct{}, 1)
 			var wg sync.WaitGroup
 			defer func() {

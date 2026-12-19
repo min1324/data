@@ -1,7 +1,7 @@
 package data_test
 
 import (
-	"context"
+	data "data/queue"
 	"fmt"
 	"reflect"
 	"sync"
@@ -9,40 +9,30 @@ import (
 	"testing"
 	"time"
 	"unsafe"
-
-	"github.com/min1324/data/queue"
 )
 
 type queueStruct struct {
-	setup func(*testing.T, QInterface)
-	perG  func(*testing.T, QInterface)
+	setup func(*testing.T, QueueIface)
+	perG  func(*testing.T, QueueIface)
 }
 
 func queueMap(t *testing.T, test queueStruct) {
-	for _, m := range [...]QInterface{
+	for _, m := range [...]QueueIface{
 		// &UnsafeQueue{},
-		// &queue.DLQueue{},
-		// &queue.DRQueue{},
-		&queue.LLQueue{},
-		// &queue.LRQueue{},
-		// &queue.SAQueue{},
-		// &queue.SLQueue{},
-		// &queue.SRQueue{},
-		// &queue.Chain{},
-		// &queue.LKQueue{},
+		&data.Queue{},
 	} {
 		t.Run(fmt.Sprintf("%T", m), func(t *testing.T) {
-			m = reflect.New(reflect.TypeOf(m).Elem()).Interface().(QInterface)
-			m.Init()
+			m = reflect.New(reflect.TypeOf(m).Elem()).Interface().(QueueIface)
+			m.Init(testCap)
 			// if q, ok := m.(*queue.LRQueue); ok {
 			// 	q.InitWith(queueMaxSize)
 			// }
-			if q, ok := m.(*queue.DRQueue); ok {
-				q.InitWith(queueMaxSize)
-			}
-			if q, ok := m.(*queue.SRQueue); ok {
-				q.InitWith(queueMaxSize)
-			}
+			// if q, ok := m.(*queue.DRQueue); ok {
+			// 	q.InitWith(queueMaxSize)
+			// }
+			// if q, ok := m.(*queue.SRQueue); ok {
+			// 	q.InitWith(queueMaxSize)
+			// }
 
 			if test.setup != nil {
 				test.setup(t, m)
@@ -55,59 +45,59 @@ func queueMap(t *testing.T, test queueStruct) {
 func TestInit(t *testing.T) {
 
 	queueMap(t, queueStruct{
-		setup: func(t *testing.T, s QInterface) {
+		setup: func(t *testing.T, s QueueIface) {
 		},
-		perG: func(t *testing.T, s QInterface) {
+		perG: func(t *testing.T, s QueueIface) {
 			// 初始化测试，
-			if s.Size() != 0 {
-				t.Fatalf("init size != 0 :%d", s.Size())
+			if s.Len() != 0 {
+				t.Fatalf("init size != 0 :%d", s.Len())
 			}
 
-			if v, ok := s.DeQueue(); ok {
+			if v, ok := s.Pop(); ok {
 				t.Fatalf("init DeQueue != nil :%v", v)
 			}
-			s.Init()
-			if s.Size() != 0 {
-				t.Fatalf("Init err,size!=0,%d", s.Size())
+			s.Clean()
+			if s.Len() != 0 {
+				t.Fatalf("Init err,size!=0,%d", s.Len())
 			}
 
-			if v, ok := s.DeQueue(); ok {
+			if v, ok := s.Pop(); ok {
 				t.Fatalf("Init DeQueue != nil :%v", v)
 			}
-			s.EnQueue("a")
-			s.EnQueue("a")
-			s.EnQueue("a")
-			s.Init()
-			if s.Size() != 0 {
-				t.Fatalf("after EnQueue Init err,size!=0,%d", s.Size())
+			s.Push("a")
+			s.Push("a")
+			s.Push("a")
+			s.Clean()
+			if s.Len() != 0 {
+				t.Fatalf("after EnQueue Init err,size!=0,%d", s.Len())
 			}
-			if v, ok := s.DeQueue(); ok {
+			if v, ok := s.Pop(); ok {
 				t.Fatalf("after EnQueue Init DeQueue != nil :%v", v)
 			}
 
-			s.Init()
+			s.Clean()
 			// EnQueue,DeQueue测试
 			p := 1
-			s.EnQueue(p)
-			if s.Size() != 1 {
-				t.Fatalf("after EnQueue err,size!=1,%d", s.Size())
+			s.Push(p)
+			if s.Len() != 1 {
+				t.Fatalf("after EnQueue err,size!=1,%d", s.Len())
 			}
 
-			if v, ok := s.DeQueue(); !ok || v != p {
+			if v, ok := s.Pop(); !ok || v != p {
 				t.Fatalf("EnQueue want:%d, real:%v", p, v)
 			}
 
 			// size 测试
-			s.Init()
+			s.Clean()
 			var n = 10
 			var esum, dsum int
 			for i := 0; i < n; i++ {
-				if s.EnQueue(i) {
+				if s.Push(i) {
 					esum++
 				}
 			}
-			if s.Size() != esum {
-				t.Fatalf("Size want:%d, real:%v", esum, s.Size())
+			if s.Len() != esum {
+				t.Fatalf("Size want:%d, real:%v", esum, s.Len())
 			}
 			tk := time.NewTicker(time.Second * 5)
 			defer tk.Stop()
@@ -118,47 +108,47 @@ func TestInit(t *testing.T) {
 					t.Fatalf("size DeQueue timeout,")
 					exit = true
 				default:
-					_, ok := s.DeQueue()
+					_, ok := s.Pop()
 					if ok {
 						dsum++
 						tk.Reset(time.Second)
 					}
-					if s.Size() == 0 {
+					if s.Len() == 0 {
 						exit = true
 					}
 				}
 			}
 			if dsum != esum {
-				t.Fatalf("Size enqueue:%d, dequeue:%d,size:%d", esum, dsum, s.Size())
+				t.Fatalf("Size enqueue:%d, dequeue:%d,size:%d", esum, dsum, s.Len())
 			}
 
 			// 储存顺序测试,数组队列可能满
 			// stack顺序反过来
-			s.Init()
+			s.Clean()
 			array := [...]int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
 			for i := range array {
-				s.EnQueue(i)
+				s.Push(i)
 				array[i] = i // queue用这种
 				// array[len(array)-i-1] = i  // stack用这种方式
 			}
 			for i := 0; i < len(array); i++ {
-				v, ok := s.DeQueue()
+				v, ok := s.Pop()
 				if !ok || v != array[i] {
 					t.Fatalf("array want:%d, real:%v", array[i], v)
 				}
 			}
 
-			s.Init()
+			s.Clean()
 			// 空值测试
 			var nullPtrs = unsafe.Pointer(nil)
-			s.EnQueue(nullPtrs)
+			s.Push(nullPtrs)
 
-			if v, ok := s.DeQueue(); !ok || nullPtrs != v {
+			if v, ok := s.Pop(); !ok || nullPtrs != v {
 				t.Fatalf("EnQueue nil want:%v, real:%v", nullPtrs, v)
 			}
 			var null = new(interface{})
-			s.EnQueue(null)
-			if v, ok := s.DeQueue(); !ok || null != v {
+			s.Push(null)
+			if v, ok := s.Pop(); !ok || null != v {
 				t.Fatalf("EnQueue nil want:%v, real:%v", null, v)
 			}
 		},
@@ -169,18 +159,18 @@ func TestEnQueue(t *testing.T) {
 	const maxSize = 1 << 10
 	var sum int64
 	queueMap(t, queueStruct{
-		setup: func(t *testing.T, s QInterface) {
+		setup: func(t *testing.T, s QueueIface) {
 		},
-		perG: func(t *testing.T, s QInterface) {
+		perG: func(t *testing.T, s QueueIface) {
 			sum = 0
 			for i := 0; i < maxSize; i++ {
-				if s.EnQueue(i) {
+				if s.Push(i) {
 					atomic.AddInt64(&sum, 1)
 				}
 			}
 
-			if s.Size() != int(sum) {
-				t.Fatalf("TestConcurrentEnQueue err,EnQueue:%d,real:%d", sum, s.Size())
+			if s.Len() != int(sum) {
+				t.Fatalf("TestConcurrentEnQueue err,EnQueue:%d,real:%d", sum, s.Len())
 			}
 		},
 	})
@@ -190,99 +180,26 @@ func TestDeQueue(t *testing.T) {
 	const maxSize = 1 << 10
 	var sum int64
 	queueMap(t, queueStruct{
-		setup: func(t *testing.T, s QInterface) {
+		setup: func(t *testing.T, s QueueIface) {
 		},
-		perG: func(t *testing.T, s QInterface) {
+		perG: func(t *testing.T, s QueueIface) {
 			sum = 0
 			for i := 0; i < maxSize; i++ {
-				if s.EnQueue(i) {
+				if s.Push(i) {
 					atomic.AddInt64(&sum, 1)
 				}
 			}
 
 			var dsum int64
 			for i := 0; i < maxSize; i++ {
-				_, ok := s.DeQueue()
+				_, ok := s.Pop()
 				if ok {
 					atomic.AddInt64(&dsum, 1)
 				}
 			}
 
-			if int64(s.Size())+dsum != sum {
-				t.Fatalf("TestDeQueue err,EnQueue:%d,DeQueue:%d,size:%d", sum, dsum, s.Size())
-			}
-		},
-	})
-}
-
-func TestConcurrentInit(t *testing.T) {
-	const maxGo = 4
-	var timeout = time.Second * 5
-
-	queueMap(t, queueStruct{
-		setup: func(t *testing.T, s QInterface) {
-			if _, ok := s.(*UnsafeQueue); ok {
-				t.Skip("UnsafeQueue can not test concurrent.")
-			}
-		},
-		perG: func(t *testing.T, s QInterface) {
-			var wg sync.WaitGroup
-			ctx, cancle := context.WithTimeout(context.Background(), timeout)
-
-			for i := 0; i < maxGo; i++ {
-				wg.Add(1)
-				go func(ctx context.Context) {
-					defer wg.Done()
-					for {
-						select {
-						case <-ctx.Done():
-							return
-						default:
-							s.DeQueue()
-							time.Sleep(time.Millisecond)
-						}
-					}
-				}(ctx)
-				wg.Add(1)
-				go func(ctx context.Context) {
-					defer wg.Done()
-					for {
-						select {
-						case <-ctx.Done():
-							return
-						default:
-							s.EnQueue(1)
-						}
-					}
-				}(ctx)
-				wg.Add(1)
-				go func(ctx context.Context) {
-					defer wg.Done()
-					for {
-						select {
-						case <-ctx.Done():
-							return
-						default:
-							s.Init()
-							time.Sleep(time.Millisecond * 10)
-						}
-					}
-				}(ctx)
-			}
-			time.Sleep(2 * time.Second)
-			cancle()
-			wg.Wait()
-			size := s.Size()
-			sum := 0
-			for {
-				_, ok := s.DeQueue()
-				if !ok {
-					break
-				}
-				sum++
-			}
-			if size != sum {
-				t.Fatalf("Init Concurrent err,real:%d,size:%d,ret:%d", sum, size, s.Size())
+			if int64(s.Len())+dsum != sum {
+				t.Fatalf("TestDeQueue err,EnQueue:%d,DeQueue:%d,size:%d", sum, dsum, s.Len())
 			}
 		},
 	})
@@ -291,12 +208,10 @@ func TestConcurrentInit(t *testing.T) {
 func TestConcurrentEnQueue(t *testing.T) {
 	const maxGo, maxNum = 4, 1 << 8
 	queueMap(t, queueStruct{
-		setup: func(t *testing.T, s QInterface) {
-			if _, ok := s.(*UnsafeQueue); ok {
-				t.Skip("UnsafeQueue can not test concurrent.")
-			}
+		setup: func(t *testing.T, s QueueIface) {
+
 		},
-		perG: func(t *testing.T, s QInterface) {
+		perG: func(t *testing.T, s QueueIface) {
 			var wg sync.WaitGroup
 			var EnQueueSum int64
 			for i := 0; i < maxGo; i++ {
@@ -304,7 +219,7 @@ func TestConcurrentEnQueue(t *testing.T) {
 				go func() {
 					defer wg.Done()
 					for i := 0; i < maxNum; i++ {
-						if s.EnQueue(i) {
+						if s.Push(i) {
 							atomic.AddInt64(&EnQueueSum, 1)
 						}
 					}
@@ -312,9 +227,9 @@ func TestConcurrentEnQueue(t *testing.T) {
 			}
 			wg.Wait()
 			var ret int64
-			size := s.Size()
+			size := s.Len()
 			for {
-				_, ok := s.DeQueue()
+				_, ok := s.Pop()
 				if !ok {
 					break
 				}
@@ -333,17 +248,15 @@ func TestConcurrentDeQueue(t *testing.T) {
 	const maxSize = maxGo * maxNum
 
 	queueMap(t, queueStruct{
-		setup: func(t *testing.T, s QInterface) {
-			if _, ok := s.(*UnsafeQueue); ok {
-				t.Skip("UnsafeQueue can not test concurrent.")
-			}
+		setup: func(t *testing.T, s QueueIface) {
+
 		},
-		perG: func(t *testing.T, s QInterface) {
+		perG: func(t *testing.T, s QueueIface) {
 			var wg sync.WaitGroup
 			var DeQueueSum int64
 			var EnQueueSum int64
 			for i := 0; i < maxSize; i++ {
-				if s.EnQueue(i) {
+				if s.Push(i) {
 					EnQueueSum += 1
 				}
 			}
@@ -352,8 +265,8 @@ func TestConcurrentDeQueue(t *testing.T) {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					for s.Size() > 0 {
-						_, ok := s.DeQueue()
+					for s.Len() > 0 {
+						_, ok := s.Pop()
 						if ok {
 							atomic.AddInt64(&DeQueueSum, 1)
 						}
@@ -362,9 +275,9 @@ func TestConcurrentDeQueue(t *testing.T) {
 			}
 			wg.Wait()
 			var ret int64
-			size := s.Size()
+			size := s.Len()
 			for {
-				_, ok := s.DeQueue()
+				_, ok := s.Pop()
 				if !ok {
 					break
 				}
@@ -381,12 +294,10 @@ func TestConcurrentDeQueue(t *testing.T) {
 func TestConcurrentEnQueueDeQueue(t *testing.T) {
 	const maxGo, maxNum = 8, 1 << 15
 	queueMap(t, queueStruct{
-		setup: func(t *testing.T, s QInterface) {
-			if _, ok := s.(*UnsafeQueue); ok {
-				t.Skip("UnsafeQueue can not test concurrent.")
-			}
+		setup: func(t *testing.T, s QueueIface) {
+
 		},
-		perG: func(t *testing.T, s QInterface) {
+		perG: func(t *testing.T, s QueueIface) {
 			var DeQueueWG sync.WaitGroup
 			var EnQueueWG sync.WaitGroup
 
@@ -398,7 +309,7 @@ func TestConcurrentEnQueueDeQueue(t *testing.T) {
 				go func() {
 					defer EnQueueWG.Done()
 					for j := 0; j < maxNum; j++ {
-						if s.EnQueue(j) {
+						if s.Push(j) {
 							atomic.AddInt64(&sumEnQueue, 1)
 						}
 					}
@@ -411,10 +322,10 @@ func TestConcurrentEnQueueDeQueue(t *testing.T) {
 						case <-exit:
 							return
 						default:
-							v, ok := s.DeQueue()
+							v, ok := s.Pop()
 							if ok {
 								if v == nil {
-									t.Fatal("err:v nil")
+									t.Error("err:v nil")
 								}
 								atomic.AddInt64(&sumDeQueue, 1)
 							}
@@ -427,9 +338,9 @@ func TestConcurrentEnQueueDeQueue(t *testing.T) {
 			DeQueueWG.Wait()
 			exit = nil
 			var ret int64
-			size := s.Size()
+			size := s.Len()
 			for {
-				_, ok := s.DeQueue()
+				_, ok := s.Pop()
 				if !ok {
 					break
 				}

@@ -1,6 +1,7 @@
 package data_test
 
 import (
+	data "data/queue"
 	"fmt"
 	"math/rand"
 	"reflect"
@@ -9,8 +10,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/min1324/data/queue"
 )
 
 type mapQueue string
@@ -38,42 +37,31 @@ const queueMaxSize = 1 << 24    // queue max size
 const prevEnQueueSize = 1 << 20 // queue previous EnQueue
 
 type bench struct {
-	setup func(*testing.B, QInterface)
-	perG  func(b *testing.B, pb *testing.PB, i int, m QInterface)
+	setup func(*testing.B, QueueIface)
+	perG  func(b *testing.B, pb *testing.PB, i int, m QueueIface)
 }
 
 func benchMap(b *testing.B, bench bench) {
-	for _, m := range [...]QInterface{
+	for _, m := range [...]QueueIface{
 		// queue
-		// &UnsafeQueue{},
-		// &queue.Chain{},
-		&queue.DLQueue{},
-		&queue.DRQueue{},
-		&queue.LLQueue{},
-		&queue.LRQueue{},
-		// &queue.SAQueue{},
-		// &queue.SLQueue{},
-		// &queue.SRQueue{},
-
-		// &queue.SLQueue{},
-		// &queue.SRQueue{},
+		&data.Queue{},
 
 		// // stack
 		// &MutexStack{},
 		// &stack.Stack{},
 	} {
 		b.Run(fmt.Sprintf("%T", m), func(b *testing.B) {
-			m = reflect.New(reflect.TypeOf(m).Elem()).Interface().(QInterface)
-			m.Init()
-			if q, ok := m.(*queue.LRQueue); ok {
-				q.InitWith(queueMaxSize)
-			}
-			if q, ok := m.(*queue.DRQueue); ok {
-				q.InitWith(queueMaxSize)
-			}
-			if q, ok := m.(*queue.SRQueue); ok {
-				q.InitWith(queueMaxSize)
-			}
+			m = reflect.New(reflect.TypeOf(m).Elem()).Interface().(QueueIface)
+			m.Init(testCap)
+			// if q, ok := m.(*queue.LRQueue); ok {
+			// 	q.InitWith(queueMaxSize)
+			// }
+			// if q, ok := m.(*queue.DRQueue); ok {
+			// 	q.InitWith(queueMaxSize)
+			// }
+			// if q, ok := m.(*queue.SRQueue); ok {
+			// 	q.InitWith(queueMaxSize)
+			// }
 
 			// setup
 			if bench.setup != nil {
@@ -88,19 +76,19 @@ func benchMap(b *testing.B, bench bench) {
 				bench.perG(b, pb, (id * b.N), m)
 			})
 			// free
-			m.Init()
+			m.Init(testCap)
 		})
 	}
 }
 
 func BenchmarkEnQueue(b *testing.B) {
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
+		setup: func(_ *testing.B, m QueueIface) {
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			for ; pb.Next(); i++ {
-				m.EnQueue(i)
+				m.Push(i)
 			}
 		},
 	})
@@ -110,15 +98,15 @@ func BenchmarkDeQueue(b *testing.B) {
 	// 由于预存的数量<出队数量，无法准确测试dequeue
 	const prevsize = 1 << 20
 	benchMap(b, bench{
-		setup: func(b *testing.B, m QInterface) {
+		setup: func(b *testing.B, m QueueIface) {
 			for i := 0; i < prevsize; i++ {
-				m.EnQueue(i)
+				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			for ; pb.Next(); i++ {
-				m.DeQueue()
+				m.Pop()
 			}
 		},
 	})
@@ -128,18 +116,18 @@ func BenchmarkMostlyEnQueue(b *testing.B) {
 	const bit = 4
 	const mark = 1<<bit - 1
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
+		setup: func(_ *testing.B, m QueueIface) {
 			for i := 0; i < prevEnQueueSize; i++ {
-				m.EnQueue(i)
+				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			for ; pb.Next(); i++ {
 				if mark == 0 {
-					m.DeQueue()
+					m.Pop()
 				} else {
-					m.EnQueue(i)
+					m.Push(i)
 				}
 			}
 		},
@@ -150,18 +138,18 @@ func BenchmarkMostlyDeQueue(b *testing.B) {
 	const bit = 4
 	const mark = 1<<bit - 1
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
+		setup: func(_ *testing.B, m QueueIface) {
 			for i := 0; i < prevEnQueueSize; i++ {
-				m.EnQueue(i)
+				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			for ; pb.Next(); i++ {
 				if i&mark == 0 {
-					m.EnQueue(i)
+					m.Push(i)
 				} else {
-					m.DeQueue()
+					m.Pop()
 				}
 			}
 		},
@@ -171,16 +159,16 @@ func BenchmarkMostlyDeQueue(b *testing.B) {
 func BenchmarkBalance(b *testing.B) {
 
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
+		setup: func(_ *testing.B, m QueueIface) {
 			for i := 0; i < prevEnQueueSize; i++ {
-				m.EnQueue(i)
+				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			for ; pb.Next(); i++ {
-				m.EnQueue(i)
-				m.DeQueue()
+				m.Push(i)
+				m.Pop()
 			}
 		},
 	})
@@ -189,18 +177,18 @@ func BenchmarkBalance(b *testing.B) {
 func BenchmarkCollision(b *testing.B) {
 
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
+		setup: func(_ *testing.B, m QueueIface) {
 			for i := 0; i < prevEnQueueSize; i++ {
-				m.EnQueue(i)
+				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			for ; pb.Next(); i++ {
 				if i&1 == 0 {
-					m.EnQueue(i)
+					m.Push(i)
 				} else {
-					m.DeQueue()
+					m.Pop()
 				}
 			}
 		},
@@ -210,20 +198,20 @@ func BenchmarkCollision(b *testing.B) {
 func BenchmarkInterlace(b *testing.B) {
 
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
+		setup: func(_ *testing.B, m QueueIface) {
 			for i := 0; i < prevEnQueueSize; i++ {
-				m.EnQueue(i)
+				m.Push(i)
 			}
 		},
 
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			j := 0
 			for ; pb.Next(); i++ {
 				j += (i & 1)
 				if j&1 == 0 {
-					m.EnQueue(i)
+					m.Push(i)
 				} else {
-					m.DeQueue()
+					m.Pop()
 				}
 			}
 		},
@@ -233,12 +221,9 @@ func BenchmarkInterlace(b *testing.B) {
 func BenchmarkConcurrentDeQueue(b *testing.B) {
 
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
-			if _, ok := m.(*UnsafeQueue); ok {
-				b.Skip("UnsafeQueue can not test concurrent.")
-			}
+		setup: func(_ *testing.B, m QueueIface) {
 		},
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			var wg sync.WaitGroup
 			exit := make(chan struct{}, 1)
 			defer func() {
@@ -254,12 +239,12 @@ func BenchmarkConcurrentDeQueue(b *testing.B) {
 					case <-exit:
 						return
 					default:
-						m.EnQueue(1)
+						m.Push(1)
 					}
 				}
 			}()
 			for ; pb.Next(); i++ {
-				m.DeQueue()
+				m.Pop()
 			}
 		},
 	})
@@ -268,12 +253,9 @@ func BenchmarkConcurrentDeQueue(b *testing.B) {
 func BenchmarkConcurrentEnQueue(b *testing.B) {
 
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
-			if _, ok := m.(*UnsafeQueue); ok {
-				b.Skip("UnsafeQueue can not test concurrent.")
-			}
+		setup: func(_ *testing.B, m QueueIface) {
 		},
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			var wg sync.WaitGroup
 			exit := make(chan struct{}, 1)
 			defer func() {
@@ -289,12 +271,12 @@ func BenchmarkConcurrentEnQueue(b *testing.B) {
 					case <-exit:
 						return
 					default:
-						m.DeQueue()
+						m.Pop()
 					}
 				}
 			}()
 			for ; pb.Next(); i++ {
-				m.EnQueue(1)
+				m.Push(1)
 			}
 		},
 	})
@@ -304,12 +286,10 @@ func BenchmarkConcurrentRand(b *testing.B) {
 	rand.Seed(time.Now().Unix())
 
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
-			if _, ok := m.(*UnsafeQueue); ok {
-				b.Skip("UnsafeQueue can not test concurrent.")
-			}
+		setup: func(_ *testing.B, m QueueIface) {
+
 		},
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			var wg sync.WaitGroup
 			exit := make(chan struct{}, 1)
 			var j uint64
@@ -327,9 +307,9 @@ func BenchmarkConcurrentRand(b *testing.B) {
 						return
 					default:
 						if (j^9)&1 == 0 {
-							m.EnQueue(j)
+							m.Push(j)
 						} else {
-							m.DeQueue()
+							m.Pop()
 						}
 						atomic.AddUint64(&j, 1)
 					}
@@ -344,9 +324,9 @@ func BenchmarkConcurrentRand(b *testing.B) {
 						return
 					default:
 						if (j^2)&1 == 0 {
-							m.EnQueue(j)
+							m.Push(j)
 						} else {
-							m.DeQueue()
+							m.Pop()
 						}
 						atomic.AddUint64(&j, 1)
 					}
@@ -354,9 +334,9 @@ func BenchmarkConcurrentRand(b *testing.B) {
 			}()
 			for ; pb.Next(); i++ {
 				if (j^3)&1 == 0 {
-					m.EnQueue(j)
+					m.Push(j)
 				} else {
-					m.DeQueue()
+					m.Pop()
 				}
 				atomic.AddUint64(&j, 1)
 			}
@@ -376,12 +356,10 @@ func BenchmarkConcurrentMulRand(b *testing.B) {
 	}
 
 	benchMap(b, bench{
-		setup: func(_ *testing.B, m QInterface) {
-			if _, ok := m.(*UnsafeQueue); ok {
-				b.Skip("UnsafeQueue can not test concurrent.")
-			}
+		setup: func(_ *testing.B, m QueueIface) {
+
 		},
-		perG: func(b *testing.B, pb *testing.PB, i int, m QInterface) {
+		perG: func(b *testing.B, pb *testing.PB, i int, m QueueIface) {
 			exit := make(chan struct{}, 1)
 			var wg sync.WaitGroup
 			defer func() {
@@ -400,9 +378,9 @@ func BenchmarkConcurrentMulRand(b *testing.B) {
 							return
 						default:
 							if random[atomic.AddUint64(&j, 1)&mod] == 0 {
-								m.EnQueue(j)
+								m.Push(j)
 							} else {
-								m.DeQueue()
+								m.Pop()
 							}
 						}
 					}
@@ -410,9 +388,9 @@ func BenchmarkConcurrentMulRand(b *testing.B) {
 			}
 			for ; pb.Next(); i++ {
 				if random[i&mod] == 0 {
-					m.EnQueue(i)
+					m.Push(i)
 				} else {
-					m.DeQueue()
+					m.Pop()
 				}
 			}
 		},
