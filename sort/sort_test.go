@@ -8,14 +8,14 @@ import (
 	"testing"
 )
 
-type testFunc func(arr data.Interface)
-
-type array []int
-
 var (
 	swapTimes atomic.Uint32
 	cmpTimes  atomic.Uint32
 )
+
+type testFunc func(arr data.Interface)
+
+type array []int
 
 func (a array) Len() int { return len(a) }
 func (a array) Less(i, j int) bool {
@@ -97,14 +97,14 @@ func testSort(t *testing.T, name string, sortFunc testFunc) {
 	show(name)
 }
 
-// BubbleSort sort cmp:50004999,swap:24963064
-// SelectionSort sort cmp:50004999,swap:10000
-// InsertionSort sort cmp:24983050,swap:24963064
-// ShellSort sort cmp:232300,swap:117950
-// ShellSort2 sort cmp:252264,swap:129867
-// HeapSort sort cmp:245223,swap:124144
-// MergeSort sort cmp:160128,swap:15772966
-// QuickSort sort cmp:156036,swap:38166
+// BubbleSort sort cmp:1250024999,swap:628917396
+// SelectionSort sort cmp:1250024999,swap:50000
+// InsertionSort sort cmp:629017386,swap:628917396
+// ShellSort sort cmp:1692928,swap:984706
+// ShellSort2 sort cmp:1699036,swap:975655
+// HeapSort sort cmp:1459624,swap:737269
+// MergeSort sort cmp:945637,swap:397598991
+// QuickSort sort cmp:880150,swap:219689
 func TestSort(t *testing.T) {
 	testFunc := []struct {
 		name string
@@ -122,5 +122,39 @@ func TestSort(t *testing.T) {
 	for _, f := range testFunc {
 		testSort(t, f.name, f.f)
 	}
-	t.Fail()
+}
+
+func TestSortInt(t *testing.T) {
+	testFunc := []struct {
+		name string
+		f    func(arr []int)
+	}{
+		{name: "MergeSortInt", f: data.MergeSortInt[[]int]},
+		{name: "CountingSort", f: data.CountingSort[[]int]},
+		{name: "RadixSort", f: data.RadixSort[[]int]},
+		{name: "BucketSort", f: data.BucketSort[[]int]},
+	}
+	for _, f := range testFunc {
+		testSortInt(t, f.name, f.f)
+	}
+}
+
+func testSortInt(t *testing.T, name string, sortFunc func(arr []int)) {
+	reset()
+	// Test with an array of multiple elements
+	arr := make([]int, cap)
+	copy(arr, testValue)
+	sortFunc(arr)
+	if !isSorted(arr) {
+		t.Errorf("%v not sorted:%v", name, arr)
+	}
+}
+
+func isSorted(arr []int) bool {
+	for i := 0; i < len(arr)-1; i++ {
+		if arr[i] > arr[i+1] {
+			return false
+		}
+	}
+	return true
 }
