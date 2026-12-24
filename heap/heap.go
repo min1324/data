@@ -1,8 +1,6 @@
 package heap
 
 import (
-	"cmp"
-
 	hp "github.com/min1324/heap"
 )
 
@@ -18,7 +16,13 @@ type Interface interface {
 	Slice() []any
 }
 
-type Heap[T cmp.Ordered] struct {
+func NewHeap[T any](cap int, f func(a, b T) bool) *Heap[T] {
+	var h Heap[T]
+	h.Init(cap, f)
+	return &h
+}
+
+type Heap[T any] struct {
 	sh SliceHeap[T]
 }
 
@@ -38,14 +42,9 @@ func (h *Heap[T]) Full() bool {
 }
 
 // Init implements [Interface].
-func (h *Heap[T]) Init(cap int) {
+func (h *Heap[T]) Init(cap int, f func(a, b T) bool) {
 	h.sh.array = make([]T, 0, cap)
-}
-
-func (h *Heap[T]) lazeInit(cap int) {
-	if h.sh.array == nil {
-		h.sh.array = make([]T, 0, cap)
-	}
+	h.sh.less = f
 }
 
 // Len implements [Interface].
@@ -64,7 +63,6 @@ func (h *Heap[T]) Pop() (val T, ok bool) {
 
 // Push implements [Interface].
 func (h *Heap[T]) Push(x T) bool {
-	h.lazeInit(16)
 	hp.Push(&h.sh, x)
 	return true
 }
@@ -91,7 +89,8 @@ func (h *Heap[T]) Top() (val any, ok bool) {
 	return val, true
 }
 
-type SliceHeap[T cmp.Ordered] struct {
+type SliceHeap[T any] struct {
+	less  func(a, b T) bool
 	array []T
 }
 
@@ -100,8 +99,9 @@ func (s *SliceHeap[T]) Len() int {
 }
 
 func (s *SliceHeap[T]) Less(i int, j int) bool {
-	return cmp.Less(s.array[i], s.array[j])
+	return s.less(s.array[i], s.array[j])
 }
+
 func (s *SliceHeap[T]) Swap(i int, j int) {
 	s.array[i], s.array[j] = s.array[j], s.array[i]
 }

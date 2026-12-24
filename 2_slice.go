@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"slices"
+	"unsafe"
 )
 
 func slice() {
@@ -17,19 +18,23 @@ func slice() {
 	fmt.Printf("make创建的 numbers: %v, 长度: %d, 容量: %d\n", numbers, len(numbers), cap(numbers))
 
 	// 1.3 基于数组创建切片
-	arr := [5]int{10, 20, 30, 40, 50}
-	subSlice := arr[1:4] // 包含索引1到3的元素 (左闭右开)
+	arr := [8]int{10, 20, 30, 40, 50, 60, 70, 80}
+	subSlice := arr[1:6] // 包含索引1到6的元素 (左闭右开)
 	fmt.Println("基于数组切片 subSlice:", subSlice)
 
 	// ================= 2. Slice的基本操作 =================
 	// 2.1 追加元素 (append)
 	// 注意：append可能会返回一个新的切片，必须用原变量接收
-	fruits = append(fruits, "grape", "mango")
+	fruits = append(fruits, "grape", "mango", "pineapple", "kiwi", "strawberry", "blueberry")
 	fmt.Println("追加后的 fruits:", fruits)
 
 	// 2.2 切片截取
-	subFruits := fruits[1:3] // 取索引1到2的元素
+	oldPtr := unsafe.Pointer(&fruits[0])    // 获取切片第一个元素的指针
+	old1Ptr := unsafe.Pointer(&fruits[1])   // 获取切片第二个元素的指针
+	subFruits := fruits[1:6]                // 取索引1到6的元素
+	newPrt := unsafe.Pointer(&subFruits[0]) // 获取截取后切片第一个元素的指针
 	fmt.Println("截取的 subFruits:", subFruits)
+	fmt.Printf("原切片指针: %p,%p 截取后切片指针: %p\n", oldPtr, &old1Ptr, newPrt)
 
 	// 2.3 遍历切片
 	for index, value := range fruits {
@@ -42,6 +47,12 @@ func slice() {
 	indexToRemove := 2
 	fruits = append(fruits[:indexToRemove], fruits[indexToRemove+1:]...)
 	fmt.Println("删除索引2后的 fruits:", fruits)
+	fruits = fruits[:len(fruits)-1] // 删除最后一个元素
+	fmt.Println("删除最后一个元素后的 fruits:", fruits)
+	fruits = fruits[1:]
+	fmt.Println("删除第一个元素后的 fruits:", fruits)
+	fruits = fruits[:0]
+	fmt.Println("清空切片后的 fruits:", fruits)
 
 	// ================= 4. 复制切片 =================
 	// 使用 copy 函数可以避免共享底层数组带来的副作用
@@ -49,6 +60,9 @@ func slice() {
 	dst := make([]int, len(src))
 	copiedCount := copy(dst, src)
 	fmt.Printf("复制结果 dst: %v, 复制了 %d 个元素\n", dst, copiedCount)
+	// copy不会改变原切片的长度，但会改变容量
+	fmt.Printf("复制后 src: %v, 长度: %d, 容量: %d\n", src, len(src), cap(src))
+	fmt.Printf("复制后 dst: %v, 长度: %d, 容量: %d\n", dst, len(dst), cap(dst))
 
 	// ================= 5. 扩容机制观察 =================
 	var dynamicSlice []int // 创建一个nil切片
