@@ -1,7 +1,9 @@
-package data
+package heap
 
 import (
-	"github.com/min1324/heap"
+	"cmp"
+
+	hp "github.com/min1324/heap"
 )
 
 type Interface interface {
@@ -16,12 +18,104 @@ type Interface interface {
 	Slice() []any
 }
 
-func New(cap int, f func(a, b any) bool) Interface {
-	var s Heap
-	s.Init(cap, f)
-	return &s
+type Heap[T cmp.Ordered] struct {
+	sh SliceHeap[T]
 }
 
-type Heap struct {
-	heap.SliceHeap
+// Cap implements [Interface].
+func (h *Heap[T]) Cap() int {
+	return cap(h.sh.array)
+}
+
+// Empty implements [Interface].
+func (h *Heap[T]) Empty() bool {
+	return h.sh.Len() == 0
+}
+
+// Full implements [Interface].
+func (h *Heap[T]) Full() bool {
+	return h.sh.Len() == cap(h.sh.array)
+}
+
+// Init implements [Interface].
+func (h *Heap[T]) Init(cap int) {
+	h.sh.array = make([]T, 0, cap)
+}
+
+func (h *Heap[T]) lazeInit(cap int) {
+	if h.sh.array == nil {
+		h.sh.array = make([]T, 0, cap)
+	}
+}
+
+// Len implements [Interface].
+func (h *Heap[T]) Len() int {
+	return h.sh.Len()
+}
+
+// Pop implements [Interface].
+func (h *Heap[T]) Pop() (val T, ok bool) {
+	if h.Empty() {
+		return val, false
+	}
+	val = hp.Pop(&h.sh)
+	return val, true
+}
+
+// Push implements [Interface].
+func (h *Heap[T]) Push(x T) bool {
+	h.lazeInit(16)
+	hp.Push(&h.sh, x)
+	return true
+}
+
+// Slice implements [Interface].
+func (h *Heap[T]) Slice() []T {
+	var arr = make([]T, h.Len())
+	var result = make([]T, h.Len())
+	copy(arr, h.sh.array)
+	for i := 0; i < len(arr); i++ {
+		val := hp.Pop(&h.sh)
+		result[i] = val
+	}
+	copy(h.sh.array, arr)
+	return result
+}
+
+// Top implements [Interface].
+func (h *Heap[T]) Top() (val any, ok bool) {
+	if h.Empty() {
+		return val, false
+	}
+	val = h.sh.array[0]
+	return val, true
+}
+
+type SliceHeap[T cmp.Ordered] struct {
+	array []T
+}
+
+func (s *SliceHeap[T]) Len() int {
+	return len(s.array)
+}
+
+func (s *SliceHeap[T]) Less(i int, j int) bool {
+	return cmp.Less(s.array[i], s.array[j])
+}
+func (s *SliceHeap[T]) Swap(i int, j int) {
+	s.array[i], s.array[j] = s.array[j], s.array[i]
+}
+
+func (s *SliceHeap[T]) Pop() T {
+	if s.Len() == 0 {
+		return *new(T)
+	}
+	n := s.Len() - 1
+	v := s.array[n]
+	s.array = s.array[:n-1]
+	return v
+}
+
+func (s *SliceHeap[T]) Push(x T) {
+	s.array = append(s.array, x)
 }
