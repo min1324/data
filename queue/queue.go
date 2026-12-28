@@ -1,85 +1,81 @@
 package queue
 
 import (
-	"container/list"
+	"data"
 	"math/bits"
-
-	"github.com/min1324/queue"
 )
 
-type Interface interface {
-	Init(cap int)
-	Cap() int
-	Len() int
-	Empty() bool
-	Full() bool
-	Push(val any) bool
-	Pop() (val any, ok bool)
-	Head() (val any, ok bool)
-	Tail() (val any, ok bool)
-	Clean()
-	All() []any
+// 数据结构基础接口
+type Base interface {
+	// Cap() int
+	// Len() int
+	// Empty() bool
+	// Full() bool
+	// Push(val any) bool
+	// Pop() (val any, ok bool)
+	data.Base
 }
 
-type Queue struct {
-	queue.LockFree
+type Interface interface {
+	Base
+	Init(cap int)
+	Head() (val any, ok bool)
+	Tail() (val any, ok bool)
 }
 
 func New(cap int) Interface {
-	list.New()
-	var q Queue
+	var q Unbound
 	q.Init(cap)
 	return &q
 }
 
-// ==================================== 以下队列使用无锁实现，并发不安全 ====================================
-//
-// ============================== 有容量限制环形数组队列，并发不安全 ================================
-type RingQueue struct {
+// ==================================== 以下队列并发不安全 ====================================
+
+type Type[T any] struct {
 	head uint64
 	tail uint64
 	cap  uint64
 	mask uint64 // mask=2^n-1>=cap
-	arr  []any
+	arr  []T
 }
 
-func NewRingQueue(cap int) *RingQueue {
-	var q RingQueue
+func NewType[T any](cap int) *Type[T] {
+	var q Type[T]
 	q.Init(cap)
 	return &q
 }
 
 // Init implements [Interface].
-func (r *RingQueue) Init(cap int) {
+func (r *Type[T]) Init(cap int) {
 	r.cap = uint64(cap)
 	r.mask = uint64(1<<bits.Len(uint(cap))) - 1
-	r.arr = make([]any, r.mask+1)
+	r.arr = make([]T, r.mask+1)
 }
 
 // Len implements [Interface].
-func (r *RingQueue) Len() int {
+func (r *Type[T]) Len() int {
 	return int(r.tail - r.head)
 }
 
 // Cap implements [Interface].
-func (r *RingQueue) Cap() int {
+func (r *Type[T]) Cap() int {
 	return int(r.cap)
 }
 
 // Empty implements [Interface].
-func (r *RingQueue) Empty() bool {
+func (r *Type[T]) Empty() bool {
 	return r.head == r.tail
 }
 
 // Full implements [Interface].
-func (r *RingQueue) Full() bool {
+func (r *Type[T]) Full() bool {
 	return r.tail-r.head == r.cap
 }
 
 // Pop implements [Interface].
-func (r *RingQueue) Pop() (val any, ok bool) {
+func (r *Type[T]) Pop() (val T, ok bool) {
 	if r.Empty() {
-		return nil, false
+		return val, false
 	}
 	val = r.arr[r.head&r.mask]
 	r.head++
@@ -87,7 +83,7 @@ func (r *RingQueue) Pop() (val any, ok bool) {
 }
 
 // Push implements [Interface].
-func (r *RingQueue) Push(val any) bool {
+func (r *Type[T]) Push(val T) bool {
 	if r.Full() {
 		return false
 	}
@@ -97,24 +93,24 @@ func (r *RingQueue) Push(val any) bool {
 }
 
 // Head implements [Interface].
-func (r *RingQueue) Head() (val any, ok bool) {
+func (r *Type[T]) Head() (val T, ok bool) {
 	if r.Empty() {
-		return nil, false
+		return val, false
 	}
 	return r.arr[r.head&r.mask], true
 }
 
 // Tail implements [Interface].
-func (r *RingQueue) Tail() (val any, ok bool) {
+func (r *Type[T]) Tail() (val T, ok bool) {
 	if r.Empty() {
-		return nil, false
+		return val, false
 	}
 	return r.arr[(r.tail-1)&r.mask], true // tail已经指向下一个位置了，这里要减一
 }
 
 // All implements [Interface].
-func (r *RingQueue) All() []any {
-	res := make([]any, r.Len())
+func (r *Type[T]) All() []T {
+	res := make([]T, r.Len())
 	for i := r.head; i < r.tail; i++ {
 		res[i-r.head] = r.arr[i&r.mask]
 	}
@@ -122,55 +118,48 @@ func (r *RingQueue) All() []any {
 }
 
 // Clean implements [Interface].
-func (r *RingQueue) Clean() {
+func (r *Type[T]) Clean() {
 	r.head = r.tail
 }
 
 // ================================ 无容量限制数组队列，并发不安全 ================================
 
-func NewSliceQueue(cap int) *SliceQueue {
-	var q SliceQueue
-	q.arr = make([]any, 0, cap)
-	return &q
+func NewUnbound() Interface {
+	return &Unbound{}
 }
 
 // 无容量限制数组队列
-type SliceQueue struct {
+type Unbound struct {
 	arr []any
 }
 
 // Init implements [Interface].
-func (s *SliceQueue) Init(cap int) {
+func (s *Unbound) Init(cap int) {
 	s.arr = make([]any, 0, cap)
 }
 
-// Len implements [Interface].
-func (s *SliceQueue) Len() int {
-	return len(s.arr)
-}
-
 // Cap implements [Interface].
-func (s *SliceQueue) Cap() int {
+func (s *Unbound) Cap() int {
 	return cap(s.arr)
 }
 
-// Clean implements [Interface].
-func (s *SliceQueue) Clean() {
-	s.arr = s.arr[:0]
+// Len implements [Interface].
+func (s *Unbound) Len() int {
+	return len(s.arr)
 }
 
 // Empty implements [Interface].
-func (s *SliceQueue) Empty() bool {
+func (s *Unbound) Empty() bool {
 	return len(s.arr) == 0
 }
 
 // Full implements [Interface].
-func (s *SliceQueue) Full() bool {
+func (s *Unbound) Full() bool {
 	return false
 }
 
 // Pop implements [Interface].
-func (s *SliceQueue) Pop() (val any, ok bool) {
+func (s *Unbound) Pop() (val any, ok bool) {
 	if s.Empty() {
 		return nil, false
 	}
@@ -180,13 +169,13 @@ func (s *SliceQueue) Pop() (val any, ok bool) {
 }
 
 // Push implements [Interface].
-func (s *SliceQueue) Push(val any) bool {
+func (s *Unbound) Push(val any) bool {
 	s.arr = append(s.arr, val)
 	return true
 }
 
 // Head implements [Interface].
-func (s *SliceQueue) Head() (val any, ok bool) {
+func (s *Unbound) Head() (val any, ok bool) {
 	if s.Empty() {
 		return nil, false
 	}
@@ -194,7 +183,7 @@ func (s *SliceQueue) Head() (val any, ok bool) {
 }
 
 // Tail implements [Interface].
-func (s *SliceQueue) Tail() (val any, ok bool) {
+func (s *Unbound) Tail() (val any, ok bool) {
 	if s.Empty() {
 		return nil, false
 	}
@@ -202,8 +191,85 @@ func (s *SliceQueue) Tail() (val any, ok bool) {
 }
 
 // All implements [Interface].
-func (s *SliceQueue) All() []any {
+func (s *Unbound) All() []any {
 	var result = make([]any, s.Len())
 	copy(result, s.arr)
 	return result
 }
+
+// Clean implements [Interface].
+func (s *Unbound) Clean() {
+	s.arr = s.arr[:0]
+}
+
+// // ================================== Array，并发不安全 ==================================
+// type Array []any
+
+// // Init implements [Interface].
+// func (a *Array) Init(cap int) {
+// 	*a = make([]any, 0, cap)
+// }
+
+// // Cap implements [Interface].
+// func (a *Array) Cap() int {
+// 	return cap(*a)
+// }
+
+// // Len implements [Interface].
+// func (a *Array) Len() int {
+// 	return len(*a)
+// }
+
+// // Empty implements [Interface].
+// func (a *Array) Empty() bool {
+// 	return len(*a) == 0
+// }
+
+// // Full implements [Interface].
+// func (a *Array) Full() bool {
+// 	return false
+// }
+
+// // Pop implements [Interface].
+// func (a *Array) Pop() (val any, ok bool) {
+// 	if a.Empty() {
+// 		return nil, false
+// 	}
+// 	val = (*a)[0]
+// 	*a = (*a)[1:]
+// 	return val, true
+// }
+
+// // Push implements [Interface].
+// func (a *Array) Push(val any) bool {
+// 	*a = append(*a, val)
+// 	return true
+// }
+
+// // Head implements [Interface].
+// func (a *Array) Head() (val any, ok bool) {
+// 	if a.Empty() {
+// 		return nil, false
+// 	}
+// 	return (*a)[0], true
+// }
+
+// // Tail implements [Interface].
+// func (a *Array) Tail() (val any, ok bool) {
+// 	if a.Empty() {
+// 		return nil, false
+// 	}
+// 	return (*a)[len(*a)-1], true
+// }
+
+// // All implements [Interface].
+// func (a *Array) All() []any {
+// 	result := make([]any, a.Len())
+// 	copy(result, *a)
+// 	return result
+// }
+
+// // Clean implements [Interface].
+// func (a *Array) Clean() {
+// 	*a = (*a)[:0]
+// }

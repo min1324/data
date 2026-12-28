@@ -1,4 +1,4 @@
-package main
+package data
 
 // 文件名可以保存为 main.go
 
