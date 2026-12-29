@@ -1,6 +1,8 @@
 package tree
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestBinarySearchTree_Insert(t *testing.T) {
 	bst := NewBinarySearchTree(func(a, b any) int {
@@ -76,4 +78,24 @@ func TestBinarySearchTree_Delete(t *testing.T) {
 	bst.Delete(10)
 
 	t.Logf("Arr:%v", bst.Slice())
+}
+
+func TestBinarySearchTree_Walk(t *testing.T) {
+	bst := NewBinarySearchTree(func(a, b any) int {
+		return a.(int) - b.(int)
+	})
+	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
+	for _, v := range val {
+		bst.Insert(v)
+	}
+	want := []int{1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15, 17, 18, 19}
+	got := bst.Slice()
+	if len(got) != len(want) {
+		t.Errorf("expected len %v, got %v", len(want), len(got))
+	}
+	for i, v := range want {
+		if v != got[i] {
+			t.Errorf("expected %v, got %v", v, got[i])
+		}
+	}
 }

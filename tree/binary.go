@@ -23,14 +23,14 @@ type binaryNode struct {
 	Value  any
 }
 
-func NewBinarySearchTree(f func(a, b any) int) *BinarySearchTree {
-	b := &BinarySearchTree{cmp: f}
+func NewBinarySearchTree(fn func(a, b any) int) *BinarySearchTree {
+	b := &BinarySearchTree{cmp: fn}
 	return b
 }
 
 // Init 初始化二叉查找树
-func (bst *BinarySearchTree) Init(f func(a, b any) int) {
-	bst.cmp = f
+func (bst *BinarySearchTree) Init(fn func(a, b any) int) {
+	bst.cmp = fn
 }
 
 // find 查找节点val，如果val不存在，则返回nil
@@ -44,14 +44,14 @@ func (bst *BinarySearchTree) find(val any) *binaryNode {
 	})
 }
 
-func (bst *BinarySearchTree) findFunc(root *binaryNode, cmp func(root *binaryNode) int) *binaryNode {
+func (bst *BinarySearchTree) findFunc(root *binaryNode, cmpFn func(root *binaryNode) int) *binaryNode {
 	for root != nil {
-		cmp := cmp(root)
-		if cmp == 0 {
+		res := cmpFn(root)
+		if res == 0 {
 			// found it
 			return root
 		}
-		if cmp < 0 {
+		if res < 0 {
 			root = root.left
 		} else {
 			// cmp > 0
@@ -115,16 +115,6 @@ func (bst *BinarySearchTree) Insert(val any) {
 	bst.insert(bst.root, e)
 }
 
-// Update 更新节点val的值，如果val不存在，则插入
-func (bst *BinarySearchTree) Update(val any) {
-	e := bst.find(val)
-	if e != nil {
-		e.Value = val
-		return
-	}
-	bst.Insert(val)
-}
-
 // insert 插入节点n，如果n已经存在，则忽略
 func (bst *BinarySearchTree) insert(root *binaryNode, n *binaryNode) *binaryNode {
 	parent := root
@@ -150,7 +140,8 @@ func (bst *BinarySearchTree) insert(root *binaryNode, n *binaryNode) *binaryNode
 			parent = parent.right
 		}
 	}
-	panic("insert error")
+	// 只有 root 为空时才会走到这里
+	return nil
 }
 
 // Delete 删除节点val，如果val不存在，则忽略
@@ -165,6 +156,7 @@ func (bst *BinarySearchTree) Delete(val any) {
 // 删除节点 target
 func (bst *BinarySearchTree) delete(target *binaryNode) {
 	parent := target.parent
+	// 1. target 没有孩子
 	if target.left == nil && target.right == nil {
 		// 删除叶子节点
 		if parent == nil {
@@ -176,8 +168,8 @@ func (bst *BinarySearchTree) delete(target *binaryNode) {
 		}
 		return
 	}
+	// 2. target 有 2 个孩子
 	if target.left != nil && target.right != nil {
-		// 删除有两个孩子的节点,随机删除一个孩子
 		b := rand.Intn(2)
 		if b == 0 {
 			// 删除右孩子中最小值节点
@@ -192,47 +184,44 @@ func (bst *BinarySearchTree) delete(target *binaryNode) {
 		}
 		return
 	}
-	// 删除只有一个孩子的节点
+	// 3. target 只有一个孩子的节点
+	var children *binaryNode
 	if target.left != nil {
-		if parent == nil {
-			bst.root = target.left
-		} else if parent.left == target {
-			parent.left = target.left
-		} else {
-			parent.right = target.left
-		}
-		return
+		children = target.left
 	} else {
-		if parent == nil {
-			bst.root = target.right
-		} else if parent.left == target {
-			parent.left = target.right
-		} else {
-			parent.right = target.right
-		}
-		return
+		children = target.right
 	}
+	// 修复：新节点的父节点
+	children.parent = parent
+	if parent == nil {
+		bst.root = children
+	} else if parent.left == target {
+		parent.left = children
+	} else {
+		parent.right = children
+	}
+
 }
 
 // Walk 遍历二叉查找树，如果f返回false，则停止遍历
-func (bst *BinarySearchTree) Walk(f func(val any) bool) bool {
-	return bst.walk(bst.root, f)
+func (bst *BinarySearchTree) Walk(fn func(val any) bool) bool {
+	return bst.walk(bst.root, fn)
 }
 
-func (bst *BinarySearchTree) walk(root *binaryNode, f func(val any) bool) bool {
+func (bst *BinarySearchTree) walk(root *binaryNode, fn func(val any) bool) bool {
 	if root == nil {
-		return false
+		return true
 	}
 	if root.left != nil {
-		if !bst.walk(root.left, f) {
+		if !bst.walk(root.left, fn) {
 			return false
 		}
 	}
-	if !f(root.Value) {
+	if !fn(root.Value) {
 		return false
 	}
 	if root.right != nil {
-		if !bst.walk(root.right, f) {
+		if !bst.walk(root.right, fn) {
 			return false
 		}
 	}
