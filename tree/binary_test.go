@@ -1,0 +1,79 @@
+package tree
+
+import "testing"
+
+func TestBinarySearchTree_Insert(t *testing.T) {
+	bst := NewBinarySearchTree(func(a, b any) int {
+		return a.(int) - b.(int)
+	})
+	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
+	for _, v := range val {
+		bst.Insert(v)
+	}
+
+	got := bst.Slice()
+	t.Logf("walk:%v", got)
+	if len(got) != len(val) {
+		t.Errorf("expected %v, got %v", val, got)
+	}
+	m, ok := bst.FindMin()
+	if m != 1 || !ok {
+		t.Errorf("expected 1, got %v", m)
+	}
+
+	// 删除叶子节点
+	bst.Delete(7)
+	if bst.Find(7) {
+		t.Errorf("删除7后: expected false, got %v", bst.Find(7))
+	}
+	got = bst.Slice()
+	t.Logf("删除7后:%v", got)
+	if len(got) != len(val)-1 {
+		t.Errorf("expected %v, got %v", val, got)
+	}
+	bst.Delete(10)
+	if bst.Find(10) {
+		t.Errorf("删除10后: expected false, got %v", bst.Find(10))
+	}
+	got = bst.Slice()
+	t.Logf("删除10后:%v", got)
+	m, ok = bst.FindMax()
+	if m != 19 || !ok {
+		t.Errorf("FindMax expected 19, got %v", m)
+	}
+	bst.Delete(m)
+	m, ok = bst.FindMax()
+	if m == 19 {
+		t.Errorf("删除最大值19 , got %v", m)
+	}
+	got = bst.Slice()
+	t.Logf("删除最大值19后:%v", got)
+	res := make([]int, 0)
+	bst.Walk(func(val any) bool {
+		if val.(int) == 13 {
+			return false
+		}
+		res = append(res, val.(int))
+		return true
+	})
+	t.Logf("walk stop at 13:%v", res)
+
+}
+
+func TestBinarySearchTree_Delete(t *testing.T) {
+	bst := NewBinarySearchTree(func(a, b any) int {
+		return a.(int) - b.(int)
+	})
+	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
+	for _, v := range val {
+		bst.Insert(v)
+	}
+
+	bst.Delete(7)
+	bst.Delete(8)
+	bst.Delete(12)
+	bst.Delete(11)
+	bst.Delete(10)
+
+	t.Logf("Arr:%v", bst.Slice())
+}
