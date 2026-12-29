@@ -1,8 +1,9 @@
 package queue
 
 import (
-	"data"
 	"math/bits"
+
+	"github.com/min1324/data"
 )
 
 // 数据结构基础接口

@@ -1,8 +1,9 @@
 package stack_test
 
 import (
-	"data/stack"
 	"testing"
+
+	"github.com/min1324/data/stack"
 )
 
 type Interface interface {

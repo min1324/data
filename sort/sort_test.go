@@ -1,11 +1,12 @@
 package data_test
 
 import (
-	data "data/sort"
 	"fmt"
 	"math/rand"
 	"sync/atomic"
 	"testing"
+
+	data "github.com/min1324/data/sort"
 )
 
 var (

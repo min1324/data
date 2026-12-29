@@ -1,8 +1,9 @@
 package al_test
 
 import (
-	"data/al"
 	"testing"
+
+	"github.com/min1324/data/al"
 )
 
 func TestMaxSubSequenceSum(t *testing.T) {

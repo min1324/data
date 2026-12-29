@@ -3,8 +3,6 @@ package al
 import (
 	"cmp"
 	"sort"
-
-	"golang.org/x/exp/constraints"
 )
 
 // 二分查找,对已排序的数组进行查找，返回下标
@@ -26,19 +24,21 @@ func BinarySearch[E ~[]T, T cmp.Ordered](arr E, target T) int {
 }
 
 // 最大子序列和,动态规划
-func MaxSubSequenceSum[E ~[]T, T constraints.Integer](arr E) T {
+func MaxSubSequenceSum[E ~[]T, T cmp.Ordered](arr E) T {
 	if len(arr) == 0 {
-		return 0
+		var zero T
+		return zero
 	}
 	maxSum := arr[0]
 	curSum := arr[0]
+	var zero T
 	for i := 1; i < len(arr); i++ {
 		curSum += arr[i]
 		if curSum > maxSum {
 			maxSum = curSum
 		}
-		if curSum < 0 {
-			curSum = 0
+		if cmp.Compare(curSum, zero) < 0 {
+			curSum = zero
 		}
 	}
 	return maxSum

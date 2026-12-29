@@ -1,6 +1,6 @@
 package stack
 
-import "data"
+import "github.com/min1324/data"
 
 // 数据结构基础接口
 type Base interface {

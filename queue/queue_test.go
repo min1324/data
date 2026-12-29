@@ -1,8 +1,9 @@
 package queue_test
 
 import (
-	"data/queue"
 	"testing"
+
+	"github.com/min1324/data/queue"
 )
 
 type Interface interface {

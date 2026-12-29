@@ -3,7 +3,7 @@ package al
 import (
 	"strings"
 
-	"github.com/min1324/heap"
+	"github.com/min1324/data/heap"
 )
 
 // 赫夫曼算法

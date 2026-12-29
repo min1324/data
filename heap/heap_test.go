@@ -3,7 +3,7 @@ package heap_test
 import (
 	"testing"
 
-	"data/heap"
+	"github.com/min1324/data/heap"
 )
 
 type Interface interface {

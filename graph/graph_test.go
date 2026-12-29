@@ -1,9 +1,10 @@
 package graph_test
 
 import (
-	"data/graph"
 	"slices"
 	"testing"
+
+	"github.com/min1324/data/graph"
 )
 
 /*

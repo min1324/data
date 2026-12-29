@@ -1,12 +1,13 @@
 package graph
 
 import (
-	"data/heap"
-	"data/queue"
-	"data/stack"
 	"fmt"
 	"math"
 	"sync"
+
+	"github.com/min1324/data/heap"
+	"github.com/min1324/data/queue"
+	"github.com/min1324/data/stack"
 )
 
 type Interface interface {
