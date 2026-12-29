@@ -2,8 +2,6 @@ package heap
 
 import (
 	"data"
-
-	hp "github.com/min1324/heap"
 )
 
 // 数据结构基础接口
@@ -69,7 +67,7 @@ func (h *Type[T]) Pop() (val T, ok bool) {
 	if h.Empty() {
 		return val, false
 	}
-	val = hp.Pop(&h.arr)
+	val = Pop(&h.arr)
 	return val, true
 }
 
@@ -78,7 +76,7 @@ func (h *Type[T]) Push(x T) bool {
 	if h.Full() {
 		return false
 	}
-	hp.Push(&h.arr, x)
+	Push(&h.arr, x)
 	return true
 }
 
@@ -105,7 +103,7 @@ func (h *Type[T]) All() []T {
 	vlen := cp.Len()
 	var result = make([]T, 0, vlen)
 	for i := 0; i < vlen; i++ {
-		val := hp.Pop(&cp.arr)
+		val := Pop(&cp.arr)
 		result = append(result, val)
 	}
 	return result
@@ -118,7 +116,7 @@ func (h *Type[T]) Clean() {
 
 // ==================================== array实现heap接口 ====================================
 
-// 实现hp.Interface接口
+// 实现 Heap 接口
 type array[T any] struct {
 	less  func(a, b T) bool
 	array []T
@@ -195,13 +193,13 @@ func (u *Unbound) Pop() (val any, ok bool) {
 	if u.Empty() {
 		return val, false
 	}
-	val = hp.Pop(&u.arr)
+	val = Pop(&u.arr)
 	return val, true
 }
 
 // Push implements [Interface].
 func (u *Unbound) Push(x any) bool {
-	hp.Push(&u.arr, x)
+	Push(&u.arr, x)
 	return true
 }
 
@@ -227,7 +225,7 @@ func (u *Unbound) All() []any {
 	vlen := cp.Len()
 	var result = make([]any, 0, vlen)
 	for i := 0; i < vlen; i++ {
-		val := hp.Pop(&cp.arr)
+		val := Pop(&cp.arr)
 		result = append(result, val)
 	}
 	return result
