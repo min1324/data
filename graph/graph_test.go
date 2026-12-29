@@ -55,23 +55,20 @@ func TestGrapList_OptEdge(t *testing.T) {
 		{"5,7", &graph.Edge{Src: 5, Dst: 7}, true},
 		{"7,6", &graph.Edge{Src: 7, Dst: 6}, true},
 	}
+	var g graph.GrapList
+	g.Init(vertexNum)
+	for _, v := range edgeSlice {
+		g.AddEdge(&v)
+	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// TODO: construct the receiver type.
-			var g graph.GrapList
-			g.Init(vertexNum)
-			for _, v := range edgeSlice {
-				g.AddEdge(&v)
-			}
-			got := g.HasEdge(tt.edge)
-			if got != tt.want {
-				t.Errorf("HasEdge(%v) = %v, want %v", tt.edge, got, tt.want)
-			}
-			g.RemoveEdge(tt.edge)
-			if got = g.HasEdge(tt.edge); got {
-				t.Errorf("after RemoveEdge,HasEdge(%v) = %v, want false", tt.edge, got)
-			}
-		})
+		got := g.HasEdge(tt.edge)
+		if got != tt.want {
+			t.Errorf("HasEdge(%v) = %v, want %v", tt.edge, got, tt.want)
+		}
+		g.RemoveEdge(tt.edge)
+		if got = g.HasEdge(tt.edge); got {
+			t.Errorf("after RemoveEdge,HasEdge(%v) = %v, want false", tt.edge, got)
+		}
 	}
 }
 
@@ -92,14 +89,13 @@ func TestGrapList_GetAdj(t *testing.T) {
 		{"6", 6, []int{}},
 		{"7", 7, []int{6}},
 	}
+	var g graph.GrapList
+	g.Init(vertexNum)
+	for _, v := range edgeSlice {
+		g.AddEdge(&v)
+	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// TODO: construct the receiver type.
-			var g graph.GrapList
-			g.Init(vertexNum)
-			for _, v := range edgeSlice {
-				g.AddEdge(&v)
-			}
 			got := g.GetAdj(tt.u)
 			slices.Sort(got)
 			// TODO: update the condition below to compare got with tt.want.
@@ -107,9 +103,10 @@ func TestGrapList_GetAdj(t *testing.T) {
 				t.Errorf("GetAdj(len) = %v, want %v", got, tt.want)
 			}
 			t.Logf("got:%v,want:%v", got, tt.want)
-			for i := 0; i < len(got); i++ {
-				if got[i] != tt.want[i] {
-					t.Errorf("GetAdj() = %v, want %v", got[i], tt.want[i])
+			for i, v := range tt.want {
+				if got[i] != v {
+					t.Errorf("GetAdj(%v) = %v, want %v", tt.u, got, tt.want)
+					break
 				}
 			}
 		})
@@ -140,7 +137,7 @@ func TestGrapList_BFS(t *testing.T) {
 			for _, v := range edgeSlice {
 				g.AddEdge(&v)
 			}
-			got := g.BFS(tt.dst, tt.src)
+			got := g.Unweighted(tt.dst, tt.src)
 			// TODO: update the condition below to compare got with tt.want.
 			if len(got) != len(tt.want) {
 				t.Errorf("BFS len(%v->%v) = %v, want %v", tt.src, tt.dst, got, tt.want)
