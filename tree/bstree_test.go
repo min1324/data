@@ -15,13 +15,13 @@ func intBstComparator(a, b any) int {
 	return 0
 }
 
-func newBst() *BinarySearchTree {
-	var bst BinarySearchTree
+func newBst() *BSTree {
+	var bst BSTree
 	bst.Init(intBstComparator)
 	return &bst
 }
 
-func TestBinarySearchTree_Insert(t *testing.T) {
+func TestBSTree_Insert(t *testing.T) {
 	bst := newBst()
 	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
 	for _, v := range val {
@@ -77,7 +77,35 @@ func TestBinarySearchTree_Insert(t *testing.T) {
 
 }
 
-func TestBinarySearchTree_Delete(t *testing.T) {
+// TestFind 测试查找功能
+func TestBSFind(t *testing.T) {
+	avl := newBst()
+	values := []int{50, 30, 70, 20, 40, 60, 80, 10}
+	for _, v := range values {
+		avl.Insert(v)
+	}
+
+	for _, v := range values {
+		if !avl.Find(v) {
+			t.Errorf("未能找到应该存在的节点: %d", v)
+		}
+	}
+
+	if avl.Find(999) {
+		t.Error("找到了不存在的节点: 999")
+	}
+
+	v, ok := avl.FindMin()
+	if !ok || v != 10 {
+		t.Errorf("FindMin 返回错误: %v, %v", v, ok)
+	}
+	v, ok = avl.FindMax()
+	if !ok || v != 80 {
+		t.Errorf("FindMax 返回错误: %v, %v", v, ok)
+	}
+}
+
+func TestBSTree_Delete(t *testing.T) {
 	bst := newBst()
 	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
 	for _, v := range val {
@@ -89,11 +117,26 @@ func TestBinarySearchTree_Delete(t *testing.T) {
 	bst.Delete(12)
 	bst.Delete(11)
 	bst.Delete(10)
-
-	t.Logf("Arr:%v", bst.Slice())
+	if bst.Find(7) || bst.Find(8) || bst.Find(12) || bst.Find(11) || bst.Find(10) {
+		t.Errorf("删除7,8,12,11,10后: expected false, got %v", bst.Find(7))
+	}
+	for _, v := range val {
+		bst.Delete(v)
+	}
+	if bst.Find(10) {
+		t.Errorf("删除所有节点后: expected false, got %v", bst.Find(10))
+	}
+	v, ok := bst.FindMin()
+	if ok {
+		t.Errorf("FindMin expected 0, got %v,%v", v, ok)
+	}
+	v, ok = bst.FindMax()
+	if ok {
+		t.Errorf("FindMax expected 0, got %v,%v", v, ok)
+	}
 }
 
-func TestBinarySearchTree_Walk(t *testing.T) {
+func TestBSTree_Walk(t *testing.T) {
 	bst := newBst()
 	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
 	for _, v := range val {
