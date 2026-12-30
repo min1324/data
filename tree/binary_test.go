@@ -4,10 +4,25 @@ import (
 	"testing"
 )
 
+func intBstComparator(a, b any) int {
+	ia, _ := a.(int)
+	ib, _ := b.(int)
+	if ia < ib {
+		return -1
+	} else if ia > ib {
+		return 1
+	}
+	return 0
+}
+
+func newBst() *BinarySearchTree {
+	var bst BinarySearchTree
+	bst.Init(intBstComparator)
+	return &bst
+}
+
 func TestBinarySearchTree_Insert(t *testing.T) {
-	bst := NewBinarySearchTree(func(a, b any) int {
-		return a.(int) - b.(int)
-	})
+	bst := newBst()
 	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
 	for _, v := range val {
 		bst.Insert(v)
@@ -63,9 +78,7 @@ func TestBinarySearchTree_Insert(t *testing.T) {
 }
 
 func TestBinarySearchTree_Delete(t *testing.T) {
-	bst := NewBinarySearchTree(func(a, b any) int {
-		return a.(int) - b.(int)
-	})
+	bst := newBst()
 	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
 	for _, v := range val {
 		bst.Insert(v)
@@ -81,9 +94,7 @@ func TestBinarySearchTree_Delete(t *testing.T) {
 }
 
 func TestBinarySearchTree_Walk(t *testing.T) {
-	bst := NewBinarySearchTree(func(a, b any) int {
-		return a.(int) - b.(int)
-	})
+	bst := newBst()
 	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
 	for _, v := range val {
 		bst.Insert(v)

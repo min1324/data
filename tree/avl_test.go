@@ -5,6 +5,12 @@ import (
 	"testing"
 )
 
+func newAvl() *AVLTree {
+	var avl AVLTree
+	avl.Init(intComparator)
+	return &avl
+}
+
 func checkSlice(a, b []int) bool {
 	if len(a) != len(b) {
 		return false
@@ -18,9 +24,7 @@ func checkSlice(a, b []int) bool {
 }
 
 func TestAVLTree_Walk(t *testing.T) {
-	avl := NewAVLTree(func(a, b any) int {
-		return a.(int) - b.(int)
-	})
+	avl := newAvl()
 	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
 	pre := []int{10, 5, 3, 1, 4, 7, 6, 8, 15, 12, 11, 13, 18, 17, 19}
 	in := []int{1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15, 17, 18, 19}
@@ -57,9 +61,7 @@ func TestAVLTree_Walk(t *testing.T) {
 }
 
 func TestAVLTree_Find(t *testing.T) {
-	avl := NewAVLTree(func(a, b any) int {
-		return a.(int) - b.(int)
-	})
+	avl := newAvl()
 	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
 	for _, v := range val {
 		avl.Insert(v)
@@ -70,9 +72,7 @@ func TestAVLTree_Find(t *testing.T) {
 	}
 }
 func TestAVLTree_Insert(t *testing.T) {
-	avl := NewAVLTree(func(a, b any) int {
-		return a.(int) - b.(int)
-	})
+	avl := newAvl()
 	// 随机插入10000个数据，测试是否平衡
 	testNum := 100
 	for i := 0; i < testNum; i++ {
@@ -154,7 +154,7 @@ func checkBST(root *avlNode, minVal, maxVal int) bool {
 
 // TestInsertAndBalance 测试插入节点后树的平衡性和BST性质
 func TestInsertAndBalance(t *testing.T) {
-	avl := NewAVLTree(intComparator)
+	avl := newAvl()
 
 	// 顺序插入 1 到 100，如果没有平衡机制，这会退化成链表
 	for i := 1; i <= 100; i++ {
@@ -180,7 +180,7 @@ func TestInsertAndBalance(t *testing.T) {
 
 // TestFind 测试查找功能
 func TestFind(t *testing.T) {
-	avl := NewAVLTree(intComparator)
+	avl := newAvl()
 	values := []int{50, 30, 70, 20, 40, 60, 80, 10}
 	for _, v := range values {
 		avl.Insert(v)
@@ -199,7 +199,7 @@ func TestFind(t *testing.T) {
 
 // TestDelete 测试删除节点后的平衡性和正确性
 func TestDelete(t *testing.T) {
-	avl := NewAVLTree(intComparator)
+	avl := newAvl()
 
 	// 插入 1 到 50
 	for i := 1; i <= 50; i++ {
@@ -243,7 +243,7 @@ func TestDelete(t *testing.T) {
 
 // TestWalks 测试三种遍历方式
 func TestWalks(t *testing.T) {
-	avl := NewAVLTree(intComparator)
+	avl := newAvl()
 	// 插入之前对话中你提到的满二叉树测试用例
 	pre := []int{10, 5, 3, 1, 4, 7, 6, 8, 15, 12, 11, 13, 18, 17, 19}
 	for _, v := range pre {
@@ -291,7 +291,7 @@ func TestWalks(t *testing.T) {
 
 // TestWalkStopCondition 测试遍历时 fn 返回 false 是否能停止
 func TestWalkStopCondition(t *testing.T) {
-	avl := NewAVLTree(intComparator)
+	avl := newAvl()
 	for i := 1; i <= 100; i++ {
 		avl.Insert(i)
 	}
@@ -334,7 +334,7 @@ func TestRebalance(t *testing.T) {
 	}
 
 	for _, tc := range testcase {
-		avl := NewAVLTree(intComparator)
+		avl := newAvl()
 		for _, v := range tc.Insert {
 			avl.Insert(v)
 		}

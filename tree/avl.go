@@ -80,7 +80,7 @@ func (n *avlNode) updateHeight() {
 }
 
 // NewAVLTree 创建一个AVL树
-func NewAVLTree(fn func(a, b any) int) *AVLTree {
+func NewAVLTree(fn func(a, b any) int) Tree {
 	return &AVLTree{cmp: fn}
 }
 
@@ -331,6 +331,22 @@ func (avl *AVLTree) delete(root *avlNode, value any) *avlNode {
 	// root.height = max(root.left.Height(), root.right.Height()) + 1
 	root.updateHeight()
 	return root
+}
+
+func (avl *AVLTree) FindMin() (val any, ok bool) {
+	node := avl.findMin(avl.root)
+	if node == nil {
+		return nil, false
+	}
+	return node.Value, true
+}
+
+func (avl *AVLTree) FindMax() (val any, ok bool) {
+	node := avl.findMax(avl.root)
+	if node == nil {
+		return nil, false
+	}
+	return node.Value, true
 }
 
 func (avl *AVLTree) findMin(root *avlNode) *avlNode {

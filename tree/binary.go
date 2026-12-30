@@ -23,7 +23,7 @@ type binaryNode struct {
 	Value  any
 }
 
-func NewBinarySearchTree(fn func(a, b any) int) *BinarySearchTree {
+func NewBinarySearchTree(fn func(a, b any) int) Tree {
 	b := &BinarySearchTree{cmp: fn}
 	return b
 }
@@ -204,8 +204,8 @@ func (bst *BinarySearchTree) delete(target *binaryNode) {
 }
 
 // Walk 遍历二叉查找树，如果f返回false，则停止遍历
-func (bst *BinarySearchTree) Walk(fn func(val any) bool) bool {
-	return bst.walk(bst.root, fn)
+func (bst *BinarySearchTree) Walk(fn func(val any) bool) {
+	bst.walk(bst.root, fn)
 }
 
 func (bst *BinarySearchTree) walk(root *binaryNode, fn func(val any) bool) bool {
