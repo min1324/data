@@ -45,6 +45,46 @@ func TestRBTree_Find(t *testing.T) {
 	if rb.Find(10) {
 		t.Fatalf("Delete 10 err")
 	}
+	v, ok := rb.FindMin()
+	if !ok || v != 1 {
+		t.Errorf("FindMin 返回错误: %v, %v", v, ok)
+	}
+	v, ok = rb.FindMax()
+	if !ok || v != 19 {
+		t.Errorf("FindMax 返回错误: %v, %v", v, ok)
+	}
+}
+
+func TestRBTree_Walk(t *testing.T) {
+	rb := newRBTree()
+	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
+	// pre := []int{10, 5, 3, 1, 4, 7, 6, 8, 15, 12, 11, 13, 18, 17, 19}
+	in := []int{1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15, 17, 18, 19}
+	// post := []int{1, 4, 3, 6, 8, 7, 5, 11, 13, 12, 17, 19, 18, 15, 10}
+	for _, v := range val {
+		rb.Insert(v)
+	}
+
+	res := make([]int, 0)
+	rb.Walk(func(v any) bool {
+		res = append(res, v.(int))
+		return true
+	})
+	if !checkSlice(res, in) {
+		t.Fatalf("Walk err,got:%v", res)
+	}
+	count := 0
+	rb.Walk(func(v any) bool {
+		count++
+		val := v.(int)
+		if val > 12 {
+			t.Fatalf("Walk not stop,got:%v", val)
+		}
+		return count < 10 // 提前终止遍历,val=12时终止
+	})
+	if count != 10 {
+		t.Fatalf("Walk stop err,got:%v", count)
+	}
 }
 
 // 确保测试能编译，如果原代码中已有 Tree 接口，此行会被忽略或覆盖
@@ -194,6 +234,9 @@ func TestDeleteRB(t *testing.T) {
 	// 4. 确保树已空
 	if _, ok := tree.FindMin(); ok {
 		t.Fatal("树应该为空，但 FindMin 返回了结果")
+	}
+	if val, ok := tree.FindMax(); ok {
+		t.Fatalf("树应该为空，但 FindMax 返回了 %v", val)
 	}
 }
 

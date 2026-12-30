@@ -199,9 +199,9 @@ func (rb *RBTree) insert(z *RBNode) *RBNode {
 // 3. z 父节点的兄弟 y 是黑色，且 z 是父节点的左节点
 func (rb *RBTree) insertFixUp(z *RBNode) {
 	for !isNil(z.parent) && z.parent.color == ColorRed {
-		x := z.parent
-		if x == x.parent.left {
-			y := x.parent.right //uncl
+		zp := z.parent // 父节点
+		if zp == zp.parent.left {
+			y := zp.parent.right //uncl
 			//  1. 父节点的兄弟是红色，
 			//
 			//  图示：
@@ -211,12 +211,12 @@ func (rb *RBTree) insertFixUp(z *RBNode) {
 			//   /                         /
 			//  z(R)                      z(R)
 			if !isNil(y) && y.color == ColorRed {
-				x.color = ColorBlack
+				zp.color = ColorBlack
 				y.color = ColorBlack
-				x.parent.color = ColorRed
-				z = x.parent
+				zp.parent.color = ColorRed
+				z = zp.parent
 				continue
-			} else if z == x.right {
+			} else if z == zp.right {
 				// 2. 父节点的兄弟不是红色
 				// 2.1 z是父节点的右节点情况，
 				// 图示：
@@ -226,8 +226,10 @@ func (rb *RBTree) insertFixUp(z *RBNode) {
 				//   /  \                       /  \                         /    \
 				//  C   z(R)                  C(R)  z(R)                    xz(R)
 				//
-				z = z.parent     // xz
-				rb.RotateLeft(z) // z = xz(R)位置
+				z = z.parent
+				rb.RotateLeft(z)
+				// 旋转改变了z和z.parent的位置，所以需要重新赋值
+				zp = z.parent
 			}
 			// 2.2. z是父节点的左节点情况，
 			// 图示：
@@ -237,31 +239,34 @@ func (rb *RBTree) insertFixUp(z *RBNode) {
 			//       /    \                         /    \                               /  \
 			//      z(R)  oy                       z(R)  oy                             oy   m
 			//
-			if !isNil(z.parent) {
-				z.parent.color = ColorBlack
-				if !isNil(z.parent.parent) {
-					z.parent.parent.color = ColorRed
-					rb.RotateRight(z.parent.parent)
+			// 确保 zp 是 z 的父节点
+			// zp = z.parent
+			if !isNil(zp) {
+				zp.color = ColorBlack
+				if !isNil(zp.parent) {
+					zp.parent.color = ColorRed
+					rb.RotateRight(zp.parent)
 				}
 			}
 		} else {
 			// 右子树的情况和左子树对称
-			y := x.parent.left
+			y := zp.parent.left
 			if !isNil(y) && y.color == ColorRed {
-				x.color = ColorBlack
+				zp.color = ColorBlack
 				y.color = ColorBlack
-				x.parent.color = ColorRed
-				z = x.parent
+				zp.parent.color = ColorRed
+				z = zp.parent
 				continue
-			} else if z == x.left {
+			} else if z == zp.left {
 				z = z.parent
 				rb.RotateRight(z)
+				zp = z.parent
 			}
-			if !isNil(z.parent) { // 这里是z.parent，不是x.parent
-				z.parent.color = ColorBlack
+			if !isNil(zp) { // 这里是z.parent，不是x.parent
+				zp.color = ColorBlack
 				if !isNil(z.parent.parent) {
-					z.parent.parent.color = ColorRed
-					rb.RotateLeft(z.parent.parent)
+					zp.parent.color = ColorRed
+					rb.RotateLeft(zp.parent)
 				}
 			}
 		}
@@ -519,13 +524,18 @@ func (rb *RBTree) Walk(fn func(val any) bool) {
 	rb.walkFunc(rb.root, fn)
 }
 
-func (rb *RBTree) walkFunc(root *RBNode, fn func(val any) bool) {
+func (rb *RBTree) walkFunc(root *RBNode, fn func(val any) bool) bool {
 	if isNil(root) {
-		return
+		return true
 	}
-	rb.walkFunc(root.left, fn)
+	if !rb.walkFunc(root.left, fn) {
+		return false
+	}
 	if !fn(root.Value) {
-		return
+		return false
 	}
-	rb.walkFunc(root.right, fn)
+	if !rb.walkFunc(root.right, fn) {
+		return false
+	}
+	return true
 }

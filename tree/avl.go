@@ -388,45 +388,45 @@ func (avl *AVLTree) find(root *avlNode, value any) *avlNode {
 
 // Walk 遍历树,fn返回false时停止遍历
 func (avl *AVLTree) Walk(fn func(value any) bool) {
-	avl.InOrderWalk(fn)
+	avl.inOrderWalk(avl.root, fn)
 }
 
 func (avl *AVLTree) Slice() []any {
 	res := make([]any, 0)
-	avl.InOrderWalk(func(value any) bool {
+	avl.Walk(func(value any) bool {
 		res = append(res, value)
 		return true
 	})
 	return res
 }
 
-// 先序遍历
-// 根节点 -> 左子树 -> 右子树
-func (avl *AVLTree) PreOrderWalk(fn func(value any) bool) {
-	avl.preOrderWalk(avl.root, fn)
-}
+// // 先序遍历
+// // 根节点 -> 左子树 -> 右子树
+// func (avl *AVLTree) PreOrderWalk(fn func(value any) bool) {
+// 	avl.preOrderWalk(avl.root, fn)
+// }
 
-func (avl *AVLTree) preOrderWalk(root *avlNode, fn func(value any) bool) bool {
-	if root == nil {
-		return true
-	}
-	if !fn(root.Value) {
-		return false
-	}
-	if !avl.preOrderWalk(root.left, fn) {
-		return false
-	}
-	if !avl.preOrderWalk(root.right, fn) {
-		return false
-	}
-	return true
-}
+// func (avl *AVLTree) preOrderWalk(root *avlNode, fn func(value any) bool) bool {
+// 	if root == nil {
+// 		return true
+// 	}
+// 	if !fn(root.Value) {
+// 		return false
+// 	}
+// 	if !avl.preOrderWalk(root.left, fn) {
+// 		return false
+// 	}
+// 	if !avl.preOrderWalk(root.right, fn) {
+// 		return false
+// 	}
+// 	return true
+// }
 
-// 中序遍历
-// 左子树 -> 根节点 -> 右子树
-func (avl *AVLTree) InOrderWalk(fn func(value any) bool) {
-	avl.inOrderWalk(avl.root, fn)
-}
+// // 中序遍历
+// // 左子树 -> 根节点 -> 右子树
+// func (avl *AVLTree) InOrderWalk(fn func(value any) bool) {
+// 	avl.inOrderWalk(avl.root, fn)
+// }
 
 func (avl *AVLTree) inOrderWalk(root *avlNode, fn func(value any) bool) bool {
 	if root == nil {
@@ -444,25 +444,25 @@ func (avl *AVLTree) inOrderWalk(root *avlNode, fn func(value any) bool) bool {
 	return true
 }
 
-// 后序遍历
-// 左子树 -> 右子树 -> 根节点
-func (avl *AVLTree) PostOrderWalk(fn func(value any) bool) {
-	avl.postOrderWalk(avl.root, fn)
+// // 后序遍历
+// // 左子树 -> 右子树 -> 根节点
+// func (avl *AVLTree) PostOrderWalk(fn func(value any) bool) {
+// 	avl.postOrderWalk(avl.root, fn)
 
-}
+// }
 
-func (avl *AVLTree) postOrderWalk(root *avlNode, fn func(value any) bool) bool {
-	if root == nil {
-		return true
-	}
-	if !avl.postOrderWalk(root.left, fn) {
-		return false
-	}
-	if !avl.postOrderWalk(root.right, fn) {
-		return false
-	}
-	if !fn(root.Value) {
-		return false
-	}
-	return true
-}
+// func (avl *AVLTree) postOrderWalk(root *avlNode, fn func(value any) bool) bool {
+// 	if root == nil {
+// 		return true
+// 	}
+// 	if !avl.postOrderWalk(root.left, fn) {
+// 		return false
+// 	}
+// 	if !avl.postOrderWalk(root.right, fn) {
+// 		return false
+// 	}
+// 	if !fn(root.Value) {
+// 		return false
+// 	}
+// 	return true
+// }
