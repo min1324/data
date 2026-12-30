@@ -63,6 +63,19 @@ type RBTree struct {
 	root *RBNode
 }
 
+type RBTreeColor bool
+
+const (
+	ColorRed   RBTreeColor = true
+	ColorBlack RBTreeColor = false
+)
+
+var nilNode = &RBNode{color: ColorBlack} // 全局空节点，代表NIL节点
+
+func isNil(node *RBNode) bool {
+	return node == nilNode
+}
+
 type RBNode struct {
 	color  RBTreeColor // true:红色，false:黑色
 	parent *RBNode
@@ -71,19 +84,19 @@ type RBNode struct {
 	Value  any
 }
 
-type RBTreeColor bool
-
-const (
-	ColorRed   RBTreeColor = true
-	ColorBlack RBTreeColor = false
-)
+func newNode(val any) *RBNode {
+	return &RBNode{Value: val, color: ColorRed, parent: nilNode, left: nilNode, right: nilNode}
+}
 
 func NewRBTree(fn func(a, b any) int) Tree {
-	return &RBTree{cmp: fn}
+	var t RBTree
+	t.Init(fn)
+	return &t
 }
 
 func (t *RBTree) Init(fn func(a, b any) int) {
 	t.cmp = fn
+	t.root = nilNode
 }
 
 // RotateLeft 左旋,将节点x的右子节点y变为x的父节点，将y的左子节点变为x的右子节点
@@ -98,11 +111,11 @@ func (t *RBTree) Init(fn func(a, b any) int) {
 func (rb *RBTree) RotateLeft(x *RBNode) *RBNode {
 	y := x.right
 	x.right = y.left
-	if y.left != nil {
-		y.left.parent = x
+	if !isNil(x.right) {
+		x.right.parent = x
 	}
 	y.parent = x.parent
-	if x.parent == nil {
+	if isNil(y.parent) {
 		rb.root = y
 	} else if x == x.parent.left {
 		x.parent.left = y
@@ -126,11 +139,11 @@ func (rb *RBTree) RotateLeft(x *RBNode) *RBNode {
 func (rb *RBTree) RotateRight(x *RBNode) *RBNode {
 	y := x.left
 	x.left = y.right
-	if y.right != nil {
-		y.right.parent = x
+	if !isNil(x.left) {
+		x.left.parent = x
 	}
 	y.parent = x.parent
-	if x.parent == nil {
+	if isNil(y.parent) {
 		rb.root = y
 	} else if x == x.parent.right {
 		x.parent.right = y
@@ -142,44 +155,50 @@ func (rb *RBTree) RotateRight(x *RBNode) *RBNode {
 	return y
 }
 
+// Insert 插入节点，如果节点已经存在，则不插入
 func (rb *RBTree) Insert(value any) {
-	rb.insert(&RBNode{Value: value})
+	e := newNode(value)
+	rb.insert(e)
 }
 
 // Insert 插入节点
 func (rb *RBTree) insert(z *RBNode) *RBNode {
-	var y *RBNode
+	var y *RBNode = nilNode // 插入点,将z插入y的子节点中
 	x := rb.root
-	for x != nil {
+	for !isNil(x) {
 		y = x
-		if rb.cmp(z.Value, x.Value) < 0 {
+		cmp := rb.cmp(z.Value, x.Value)
+		if cmp == 0 {
+			return x
+		} else if cmp < 0 {
 			x = x.left
 		} else {
 			x = x.right
 		}
 	}
 	z.parent = y
-	if y == nil {
+	if isNil(y) {
 		rb.root = z
 	} else if rb.cmp(z.Value, y.Value) < 0 {
 		y.left = z
 	} else {
 		y.right = z
 	}
-	z.left = nil
-	z.right = nil
-	z.color = ColorRed
 	rb.insertFixUp(z)
 	return z
 }
 
 // insertFixUp 修复从 z 节点向上到根节点的路径中所有节点的平衡性
+// 插入节点破坏平衡条件：
+// 1. 破坏红黑树性质1，z 是根节点.
+// 2. 破坏红黑树性质4，当 z 的父节点也是红色.
+//
 // 分3中情况:
 // 1. z 父节点的兄弟 y 是红色
 // 2. z 父节点的兄弟 y 是黑色，且 z 是父节点的右节点
 // 3. z 父节点的兄弟 y 是黑色，且 z 是父节点的左节点
 func (rb *RBTree) insertFixUp(z *RBNode) {
-	for z.parent.color == ColorRed {
+	for !isNil(z.parent) && z.parent.color == ColorRed {
 		x := z.parent
 		if x == x.parent.left {
 			y := x.parent.right //uncl
@@ -191,7 +210,7 @@ func (rb *RBTree) insertFixUp(z *RBNode) {
 			//    x(R)  y(R)                x(B)  y(B)
 			//   /                         /
 			//  z(R)                      z(R)
-			if y != nil && y.color == ColorRed {
+			if !isNil(y) && y.color == ColorRed {
 				x.color = ColorBlack
 				y.color = ColorBlack
 				x.parent.color = ColorRed
@@ -218,13 +237,17 @@ func (rb *RBTree) insertFixUp(z *RBNode) {
 			//       /    \                         /    \                               /  \
 			//      z(R)  oy                       z(R)  oy                             oy   m
 			//
-			x.color = ColorBlack
-			x.parent.color = ColorRed
-			rb.RotateRight(x.parent)
+			if !isNil(z.parent) {
+				z.parent.color = ColorBlack
+				if !isNil(z.parent.parent) {
+					z.parent.parent.color = ColorRed
+					rb.RotateRight(z.parent.parent)
+				}
+			}
 		} else {
-			// x = parent.right
+			// 右子树的情况和左子树对称
 			y := x.parent.left
-			if y != nil && y.color == ColorRed {
+			if !isNil(y) && y.color == ColorRed {
 				x.color = ColorBlack
 				y.color = ColorBlack
 				x.parent.color = ColorRed
@@ -234,9 +257,13 @@ func (rb *RBTree) insertFixUp(z *RBNode) {
 				z = z.parent
 				rb.RotateRight(z)
 			}
-			x.color = ColorBlack
-			x.parent.color = ColorRed
-			rb.RotateLeft(x.parent)
+			if !isNil(z.parent) { // 这里是z.parent，不是x.parent
+				z.parent.color = ColorBlack
+				if !isNil(z.parent.parent) {
+					z.parent.parent.color = ColorRed
+					rb.RotateLeft(z.parent.parent)
+				}
+			}
 		}
 	}
 	rb.root.color = ColorBlack
@@ -245,7 +272,7 @@ func (rb *RBTree) insertFixUp(z *RBNode) {
 // Delete 删除节点z
 func (rb *RBTree) Delete(val any) {
 	node := rb.find(val)
-	if node == nil {
+	if isNil(node) {
 		return
 	}
 	rb.delete(node)
@@ -259,12 +286,12 @@ func (rb *RBTree) delete(z *RBNode) {
 	y := z
 	var x *RBNode
 	yc := y.color // y改变前的颜色
-	if z.left == nil {
+	if isNil(z.left) {
 		x = z.right
 		// 若没有右子节点，x = nil,用x替换z相当于直接删除了z
 		// 若右子节点存在，用右子节点替换z
 		rb.transplant(z, x)
-	} else if z.right == nil {
+	} else if isNil(z.right) {
 		x = z.left
 		// 没有右子节点，用左子节点替换z
 		rb.transplant(z, x)
@@ -279,7 +306,7 @@ func (rb *RBTree) delete(z *RBNode) {
 				x.parent = y // 是否多余？
 			} else {
 				rb.transplant(y, y.right)
-				y.right = x
+				y.right = z.right
 				y.right.parent = y
 			}
 			rb.transplant(z, y)
@@ -296,7 +323,7 @@ func (rb *RBTree) delete(z *RBNode) {
 			if y.parent == z {
 				x.parent = y
 			} else {
-				rb.transplant(y, x)
+				rb.transplant(y, y.left)
 				y.left = z.left
 				y.left.parent = y
 			}
@@ -361,47 +388,53 @@ func (rb *RBTree) delectFixup(x *RBNode) {
 				w.color = ColorBlack
 				p.color = ColorRed
 				rb.RotateLeft(p)
-				w = p.left
+				w = p.right
 			}
 			// 2.  w 的两个子节点都是黑色.将 w 变红色,x = p 循环到情况1
 			if w.left.color == ColorBlack && w.right.color == ColorBlack {
 				w.color = ColorRed
 				x = p
-			} else if w.right.color == ColorBlack {
+			} else {
 				// 3. x 的兄弟节点 w 是黑色，且 w 左孩子是红色，右孩子是黑色.
 				// 将 w 左孩子变黑色，w 变红色，然后对 w 进行右旋
-				w.left.color = ColorBlack
-				w.color = ColorRed
-				rb.RotateRight(w)
+				if w.right.color == ColorBlack {
+					w.left.color = ColorBlack
+					w.color = ColorRed
+					rb.RotateRight(w)
+					w = p.right
+				}
+				// 4. x 的兄弟节点 w 是黑色，且 w 右子节点是红色
+				// 将 w 颜色变成 x 的父节点颜色，x 的父节点变成黑色，w 的右子节点变成黑色，然后对 x 的父节点进行左旋
+				w.color = p.color
+				p.color = ColorBlack
+				w.right.color = ColorBlack
+				rb.RotateLeft(p)
+				x = rb.root
 			}
-			// 4. x 的兄弟节点 w 是黑色，且 w 右子节点是红色
-			// 将 w 颜色变成 x 的父节点颜色，x 的父节点变成黑色，w 的右子节点变成黑色，然后对 x 的父节点进行左旋
-			w.color = p.color
-			p.color = ColorBlack
-			w.right.color = ColorBlack
-			rb.RotateLeft(p)
-			x = rb.root
 		} else {
 			w = p.left
 			if w.color == ColorRed {
 				w.color = ColorBlack
 				p.color = ColorRed
 				rb.RotateRight(p)
-				w = p.right
+				w = p.left
 			}
 			if w.right.color == ColorBlack && w.left.color == ColorBlack {
 				w.color = ColorRed
 				x = p
-			} else if w.left.color == ColorBlack {
-				w.right.color = ColorBlack
-				w.color = ColorRed
-				rb.RotateLeft(w)
+			} else {
+				if w.left.color == ColorBlack {
+					w.right.color = ColorBlack
+					w.color = ColorRed
+					rb.RotateLeft(w)
+					w = p.left
+				}
+				w.color = p.color
+				p.color = ColorBlack
+				w.left.color = ColorBlack
+				rb.RotateRight(p)
+				x = rb.root
 			}
-			w.color = p.color
-			p.color = ColorBlack
-			w.left.color = ColorBlack
-			rb.RotateRight(p)
-			x = rb.root
 		}
 	}
 	x.color = ColorBlack
@@ -410,22 +443,20 @@ func (rb *RBTree) delectFixup(x *RBNode) {
 // Transplant 替换节点,将节点u替换为v,即是删除了u节点，将v节点放到u的位置
 // 如果 v 节点是空节点，相当于直接删除了 u 节点
 func (rb *RBTree) transplant(u, v *RBNode) {
-	if u.parent == nil {
+	if isNil(u.parent) {
 		rb.root = v
 	} else if u == u.parent.left {
 		u.parent.left = v
 	} else {
 		u.parent.right = v
 	}
-	if v != nil {
-		v.parent = u.parent
-	}
+	v.parent = u.parent
 }
 
 // FindMin 查找最小节点
 func (rb *RBTree) findMin(root *RBNode) *RBNode {
 	return rb.findFunc(root, func(node *RBNode) int {
-		if node.left == nil {
+		if isNil(node.left) {
 			return 0
 		}
 		return -1
@@ -434,7 +465,7 @@ func (rb *RBTree) findMin(root *RBNode) *RBNode {
 
 func (rb *RBTree) findMax(root *RBNode) *RBNode {
 	return rb.findFunc(root, func(node *RBNode) int {
-		if node.right == nil {
+		if isNil(node.right) {
 			return 0
 		}
 		return 1
@@ -449,7 +480,7 @@ func (rb *RBTree) find(key any) *RBNode {
 
 // 查找节点，从 root 节点开始向下查找，返回第一个满足 cmpFn == 0 的节点
 func (rb *RBTree) findFunc(root *RBNode, cmpFn func(*RBNode) int) *RBNode {
-	for root != nil {
+	for !isNil(root) {
 		res := cmpFn(root)
 		if res == 0 {
 			// found it
@@ -462,16 +493,16 @@ func (rb *RBTree) findFunc(root *RBNode, cmpFn func(*RBNode) int) *RBNode {
 			root = root.right
 		}
 	}
-	return nil
+	return nilNode
 }
 
 func (rb *RBTree) Find(val any) bool {
-	return rb.find(val) != nil
+	return !isNil(rb.find(val))
 }
 
 func (rb *RBTree) FindMin() (val any, ok bool) {
 	node := rb.findMin(rb.root)
-	if node == nil {
+	if isNil(node) {
 		return nil, false
 	}
 	return node.Value, true
@@ -479,7 +510,7 @@ func (rb *RBTree) FindMin() (val any, ok bool) {
 
 func (rb *RBTree) FindMax() (val any, ok bool) {
 	node := rb.findMax(rb.root)
-	if node == nil {
+	if isNil(node) {
 		return nil, false
 	}
 	return node.Value, true
@@ -489,7 +520,7 @@ func (rb *RBTree) Walk(fn func(val any) bool) {
 }
 
 func (rb *RBTree) walkFunc(root *RBNode, fn func(val any) bool) {
-	if root == nil {
+	if isNil(root) {
 		return
 	}
 	rb.walkFunc(root.left, fn)
