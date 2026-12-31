@@ -22,7 +22,7 @@ type Interface interface {
 }
 
 func New(cap int, f func(a, b any) bool) Interface {
-	return NewUnbound(cap, f)
+	return NewUnboundType(cap, f)
 }
 
 // ==================================== 以下堆并发不安全 ====================================
@@ -150,46 +150,46 @@ func (s *array[T]) Push(x T) {
 	s.array = append(s.array, x)
 }
 
-// ================================ 无容量Unbound，并发不安全 ================================
+// ================================ 无容量UnboundType[T]，并发不安全 ================================
 
-func NewUnbound(cap int, f func(a, b any) bool) Interface {
-	var h Unbound
+func NewUnboundType[T any](cap int, f func(a, b T) bool) *UnboundType[T] {
+	var h UnboundType[T]
 	h.Init(cap, f)
 	return &h
 }
 
 // 无容量限堆
-type Unbound struct {
-	arr array[any]
+type UnboundType[T any] struct {
+	arr array[T]
 }
 
 // Init implements [Interface].
-func (u *Unbound) Init(cap int, f func(a any, b any) bool) {
+func (u *UnboundType[T]) Init(cap int, f func(a, b T) bool) {
 	u.arr.Init(cap, f)
 }
 
 // Cap implements [Interface].
-func (u *Unbound) Cap() int {
+func (u *UnboundType[T]) Cap() int {
 	return cap(u.arr.array)
 }
 
 // Len implements [Interface].
-func (u *Unbound) Len() int {
+func (u *UnboundType[T]) Len() int {
 	return u.arr.Len()
 }
 
 // Empty implements [Interface].
-func (u *Unbound) Empty() bool {
+func (u *UnboundType[T]) Empty() bool {
 	return u.Len() == 0
 }
 
 // Full implements [Interface].
-func (u *Unbound) Full() bool {
+func (u *UnboundType[T]) Full() bool {
 	return false
 }
 
 // Pop implements [Interface].
-func (u *Unbound) Pop() (val any, ok bool) {
+func (u *UnboundType[T]) Pop() (val T, ok bool) {
 	if u.Empty() {
 		return val, false
 	}
@@ -198,32 +198,32 @@ func (u *Unbound) Pop() (val any, ok bool) {
 }
 
 // Push implements [Interface].
-func (u *Unbound) Push(x any) bool {
+func (u *UnboundType[T]) Push(x T) bool {
 	Push(&u.arr, x)
 	return true
 }
 
 // Top implements [Interface].
-func (u *Unbound) Top() (val any, ok bool) {
+func (u *UnboundType[T]) Top() (val T, ok bool) {
 	if u.Empty() {
 		return val, false
 	}
 	val = u.arr.array[0]
 	return val, true
 }
-func (h *Unbound) Clone() *Unbound {
-	var cp Unbound
+func (h *UnboundType[T]) Clone() *UnboundType[T] {
+	var cp UnboundType[T]
 	cp.arr.less = h.arr.less
-	cp.arr.array = make([]any, h.arr.Len())
+	cp.arr.array = make([]T, h.arr.Len())
 	copy(cp.arr.array, h.arr.array)
 	return &cp
 }
 
 // All implements [Interface].
-func (u *Unbound) All() []any {
+func (u *UnboundType[T]) All() []T {
 	cp := u.Clone()
 	vlen := cp.Len()
-	var result = make([]any, 0, vlen)
+	var result = make([]T, 0, vlen)
 	for i := 0; i < vlen; i++ {
 		val := Pop(&cp.arr)
 		result = append(result, val)
@@ -232,6 +232,6 @@ func (u *Unbound) All() []any {
 }
 
 // Clean implements [Interface].
-func (u *Unbound) Clean() {
+func (u *UnboundType[T]) Clean() {
 	u.arr.array = u.arr.array[:0]
 }

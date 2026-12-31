@@ -107,45 +107,45 @@ func (u *Type[T]) Clean() {
 	u.top = 0
 }
 
-// ==================================== Unbound，并发安全 =====================================
+// ==================================== Unbound 的泛式实现，并发安全 =====================================
 
-func NewUnbound() Interface {
-	return &Unbound{}
+func NewUnboundType[T any]() *UnboundType[T] {
+	return &UnboundType[T]{}
 }
 
-type Unbound struct {
-	arr []any
+type UnboundType[T any] struct {
+	arr []T
 }
 
 // Init implements [Base].
-func (u *Unbound) Init(cap int) {
-	u.arr = make([]any, 0, cap)
+func (u *UnboundType[T]) Init(cap int) {
+	u.arr = make([]T, 0, cap)
 }
 
 // Cap implements [Base].
-func (u *Unbound) Cap() int {
+func (u *UnboundType[T]) Cap() int {
 	return cap(u.arr)
 }
 
 // Len implements [Base].
-func (u *Unbound) Len() int {
+func (u *UnboundType[T]) Len() int {
 	return len(u.arr)
 }
 
 // Empty implements [Base].
-func (u *Unbound) Empty() bool {
+func (u *UnboundType[T]) Empty() bool {
 	return len(u.arr) == 0
 }
 
 // Full implements [Base].
-func (u *Unbound) Full() bool {
+func (u *UnboundType[T]) Full() bool {
 	return false
 }
 
 // Pop implements [Base].
-func (u *Unbound) Pop() (val any, ok bool) {
+func (u *UnboundType[T]) Pop() (val T, ok bool) {
 	if u.Empty() {
-		return nil, false
+		return val, false
 	}
 	top := len(u.arr) - 1
 	val = u.arr[top]
@@ -154,22 +154,22 @@ func (u *Unbound) Pop() (val any, ok bool) {
 }
 
 // Push implements [Base].
-func (u *Unbound) Push(val any) bool {
+func (u *UnboundType[T]) Push(val T) bool {
 	u.arr = append(u.arr, val)
 	return true
 }
 
 // Top implements [Base].
-func (u *Unbound) Top() (val any, ok bool) {
+func (u *UnboundType[T]) Top() (val T, ok bool) {
 	if u.Empty() {
-		return nil, false
+		return val, false
 	}
 	return u.arr[u.Len()-1], true
 }
 
 // All implements [Base].
-func (u *Unbound) All() []any {
-	var result = make([]any, u.Len())
+func (u *UnboundType[T]) All() []T {
+	var result = make([]T, u.Len())
 	copy(result, u.arr)
 	// 翻转数组
 	// slices.Reverse(result)
@@ -180,9 +180,86 @@ func (u *Unbound) All() []any {
 }
 
 // Clean implements [Base].
-func (u *Unbound) Clean() {
+func (u *UnboundType[T]) Clean() {
 	u.arr = u.arr[:0]
 }
+
+// // =============================== Unbound ====================================
+
+// func NewUnbound() Interface {
+// 	return &Unbound{}
+// }
+
+// type Unbound struct {
+// 	arr []any
+// }
+
+// // Init implements [Base].
+// func (u *Unbound) Init(cap int) {
+// 	u.arr = make([]any, 0, cap)
+// }
+
+// // Cap implements [Base].
+// func (u *Unbound) Cap() int {
+// 	return cap(u.arr)
+// }
+
+// // Len implements [Base].
+// func (u *Unbound) Len() int {
+// 	return len(u.arr)
+// }
+
+// // Empty implements [Base].
+// func (u *Unbound) Empty() bool {
+// 	return len(u.arr) == 0
+// }
+
+// // Full implements [Base].
+// func (u *Unbound) Full() bool {
+// 	return false
+// }
+
+// // Pop implements [Base].
+// func (u *Unbound) Pop() (val any, ok bool) {
+// 	if u.Empty() {
+// 		return nil, false
+// 	}
+// 	top := len(u.arr) - 1
+// 	val = u.arr[top]
+// 	u.arr = u.arr[:top]
+// 	return val, true
+// }
+
+// // Push implements [Base].
+// func (u *Unbound) Push(val any) bool {
+// 	u.arr = append(u.arr, val)
+// 	return true
+// }
+
+// // Top implements [Base].
+// func (u *Unbound) Top() (val any, ok bool) {
+// 	if u.Empty() {
+// 		return nil, false
+// 	}
+// 	return u.arr[u.Len()-1], true
+// }
+
+// // All implements [Base].
+// func (u *Unbound) All() []any {
+// 	var result = make([]any, u.Len())
+// 	copy(result, u.arr)
+// 	// 翻转数组
+// 	// slices.Reverse(result)
+// 	for i, j := 0, len(result)-1; i < j; i, j = i+1, j-1 {
+// 		result[i], result[j] = result[j], result[i]
+// 	}
+// 	return result
+// }
+
+// // Clean implements [Base].
+// func (u *Unbound) Clean() {
+// 	u.arr = u.arr[:0]
+// }
 
 // // ==================================== Array，并发安全 =====================================
 // type Array []any

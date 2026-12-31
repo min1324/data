@@ -19,7 +19,7 @@ func perQueue(t *testing.T, f func(t *testing.T, q Interface)) {
 	}{
 		{
 			name: "Unbound",
-			q:    &queue.Unbound{},
+			q:    &queue.UnboundType[any]{},
 		},
 		{
 			name: "Type",
@@ -137,6 +137,21 @@ func TestInterface(t *testing.T) {
 }
 
 func TestSliceQueue_Clean(t *testing.T) {
-	var q queue.Unbound
+	var q queue.UnboundType[any]
 	q.Clean()
+	if q.Len() != 0 {
+		t.Errorf("Clean Expected %d, got %d", 0, q.Len())
+	}
+	if len(q.All()) != 0 {
+		t.Errorf("Clean Expected %d, got %d", 0, len(q.All()))
+	}
+	if v, ok := q.Pop(); ok || v != nil {
+		t.Errorf("Clean Pop Expected %v, got %v", nil, v)
+	}
+	if v, ok := q.Head(); ok || v != nil {
+		t.Errorf("Clean Head Expected %v, got %v", nil, v)
+	}
+	if v, ok := q.Tail(); ok || v != nil {
+		t.Errorf("Clean Tail Expected %v, got %v", nil, v)
+	}
 }

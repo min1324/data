@@ -25,7 +25,7 @@ type Interface interface {
 }
 
 func New(cap int) Interface {
-	var q Unbound
+	var q UnboundType[any]
 	q.Init(cap)
 	return &q
 }
@@ -125,44 +125,44 @@ func (r *Type[T]) Clean() {
 
 // ================================ 无容量限制数组队列，并发不安全 ================================
 
-func NewUnbound() Interface {
-	return &Unbound{}
+func NewUnboundType[T any]() *UnboundType[T] {
+	return &UnboundType[T]{}
 }
 
 // 无容量限制数组队列
-type Unbound struct {
-	arr []any
+type UnboundType[T any] struct {
+	arr []T
 }
 
 // Init implements [Interface].
-func (s *Unbound) Init(cap int) {
-	s.arr = make([]any, 0, cap)
+func (s *UnboundType[T]) Init(cap int) {
+	s.arr = make([]T, 0, cap)
 }
 
 // Cap implements [Interface].
-func (s *Unbound) Cap() int {
+func (s *UnboundType[T]) Cap() int {
 	return cap(s.arr)
 }
 
 // Len implements [Interface].
-func (s *Unbound) Len() int {
+func (s *UnboundType[T]) Len() int {
 	return len(s.arr)
 }
 
 // Empty implements [Interface].
-func (s *Unbound) Empty() bool {
+func (s *UnboundType[T]) Empty() bool {
 	return len(s.arr) == 0
 }
 
 // Full implements [Interface].
-func (s *Unbound) Full() bool {
+func (s *UnboundType[T]) Full() bool {
 	return false
 }
 
 // Pop implements [Interface].
-func (s *Unbound) Pop() (val any, ok bool) {
+func (s *UnboundType[T]) Pop() (val T, ok bool) {
 	if s.Empty() {
-		return nil, false
+		return val, false
 	}
 	val = s.arr[0]
 	s.arr = s.arr[1:]
@@ -170,36 +170,36 @@ func (s *Unbound) Pop() (val any, ok bool) {
 }
 
 // Push implements [Interface].
-func (s *Unbound) Push(val any) bool {
+func (s *UnboundType[T]) Push(val T) bool {
 	s.arr = append(s.arr, val)
 	return true
 }
 
 // Head implements [Interface].
-func (s *Unbound) Head() (val any, ok bool) {
+func (s *UnboundType[T]) Head() (val T, ok bool) {
 	if s.Empty() {
-		return nil, false
+		return val, false
 	}
 	return s.arr[0], true
 }
 
 // Tail implements [Interface].
-func (s *Unbound) Tail() (val any, ok bool) {
+func (s *UnboundType[T]) Tail() (val T, ok bool) {
 	if s.Empty() {
-		return nil, false
+		return val, false
 	}
 	return s.arr[len(s.arr)-1], true
 }
 
 // All implements [Interface].
-func (s *Unbound) All() []any {
-	var result = make([]any, s.Len())
+func (s *UnboundType[T]) All() []T {
+	var result = make([]T, s.Len())
 	copy(result, s.arr)
 	return result
 }
 
 // Clean implements [Interface].
-func (s *Unbound) Clean() {
+func (s *UnboundType[T]) Clean() {
 	s.arr = s.arr[:0]
 }
 

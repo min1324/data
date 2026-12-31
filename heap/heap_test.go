@@ -19,7 +19,7 @@ func perHeap(t *testing.T, f func(t *testing.T, q Interface)) {
 	}{
 		{
 			name: "Unbound",
-			q:    &heap.Unbound{},
+			q:    &heap.UnboundType[any]{},
 		},
 		{
 			name: "Type",
