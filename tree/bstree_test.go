@@ -153,3 +153,55 @@ func TestBSTree_Walk(t *testing.T) {
 		}
 	}
 }
+
+// TestWalks 测试三种遍历方式
+func TestWalks(t *testing.T) {
+	avl := newBst()
+	// 插入之前对话中你提到的满二叉树测试用例
+	val := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
+	pre := []int{10, 5, 3, 1, 4, 7, 6, 8, 15, 12, 11, 13, 18, 17, 19}
+	in := []int{1, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15, 17, 18, 19}
+	post := []int{1, 4, 3, 6, 8, 7, 5, 11, 13, 12, 17, 19, 18, 15, 10}
+	lev := []int{10, 5, 15, 3, 7, 12, 18, 1, 4, 6, 8, 11, 13, 17, 19}
+	for _, v := range val {
+		avl.Insert(v)
+	}
+
+	// 测试先序遍历
+	res := make([]int, 0)
+	avl.PreOrderWalk(func(v any) bool {
+		res = append(res, v.(int))
+		return true
+	})
+	if !checkSlice(res, pre) {
+		t.Fatalf("PreOrderWalk err,\ngot: %v\nwant:%v", res, pre)
+	}
+	// 测试中序遍历
+	res = make([]int, 0)
+	avl.InOrderWalk(func(v any) bool {
+		res = append(res, v.(int))
+		return true
+	})
+	if !checkSlice(res, in) {
+		t.Fatalf("InOrderWalk err,\ngot: %v\nwant:%v", res, in)
+	}
+
+	// 测试后序遍历
+	res = make([]int, 0)
+	avl.PostOrderWalk(func(v any) bool {
+		res = append(res, v.(int))
+		return true
+	})
+	if !checkSlice(res, post) {
+		t.Fatalf("PostOrderWalk err,\ngot: %v\nwant:%v", res, post)
+	}
+	// 测试层序遍历
+	res = make([]int, 0)
+	avl.LevelOrderWalk(func(v any) bool {
+		res = append(res, v.(int))
+		return true
+	})
+	if !checkSlice(res, lev) {
+		t.Fatalf("LevelOrderWalk err,\ngot: %v\nwant:%v", res, lev)
+	}
+}
