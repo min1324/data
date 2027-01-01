@@ -175,15 +175,105 @@ func (b *Bitset[T]) Predecessor(i int) (idx int, val T) {
 	return idx, b.cluster[idx]
 }
 
+func (b *Bitset[T]) Clone() *Bitset[T] {
+	var cp Bitset[T]
+	cp.u = b.u
+	cp.summery = b.summery
+	cp.cluster = make([]T, b.u)
+	copy(cp.cluster, b.cluster)
+	return &cp
+}
+
 // Walk implements [Interface].
 func (b *Bitset[T]) Walk(fn func(idx int, val T) bool) {
-	sum := b.summery
-	for sum != 0 {
-		idx := bits.TrailingZeros64(sum)
-		if !fn(idx, b.cluster[idx]) {
+	iter(b.summery, func(idx int) bool {
+		return fn(idx, b.cluster[idx])
+	})
+}
+
+// iter 对 summery 进行迭代，对每一个 1 的位置，执行 fn 函数
+func iter(summery uint64, fn func(idx int) bool) {
+	for summery != 0 {
+		idx := bits.TrailingZeros64(summery)
+		if !fn(idx) {
 			return
 		}
 		// sum >>= shift
-		sum &= sum - 1
+		summery &= summery - 1
 	}
+}
+
+// UnionBitset 求两个集合的并集，返回一个新的集合
+// 如果两个集合的 cap 不同，则 panic
+func UnionBitset[T any](a, b *Bitset[T]) *Bitset[T] {
+	if a.u != b.u {
+		panic("cap must be equal")
+	}
+	// 将 B 合并到 A 中，
+	// U = A ∪ B
+	// = A + [B - (A ∩ B)]
+	cp := a.Clone()
+	ANB := a.summery & b.summery // A ∩ B
+	sum := b.summery &^ ANB      // B-(A ∩ B)
+	iter(sum, func(idx int) bool {
+		cp.Store(idx, b.cluster[idx])
+		return true
+	})
+	return cp
+}
+
+// IntersectBitset 求两个集合的交集，返回一个新的集合
+func IntersectBitset[T any](a, b *Bitset[T]) *Bitset[T] {
+	if a.u != b.u {
+		panic("cap must be equal")
+	}
+	// 计算 A 和 B 的交集
+	var cp Bitset[T]
+	cp.Init(a.u)
+	// 计算交集
+	sum := a.summery & b.summery
+	iter(sum, func(idx int) bool {
+		cp.Store(idx, b.cluster[idx])
+		return true
+	})
+	return &cp
+}
+
+// DiffBitset 求两个集合的差集，返回一个新的集合
+func DifferenceBitset[T any](a, b *Bitset[T]) *Bitset[T] {
+	if a.u != b.u {
+		panic("cap must be equal")
+	}
+	// 计算 A 和 B 的差集
+	// U = A - B
+	// = A - (A ∩ B)]
+	cp := a.Clone()
+	sum := cp.summery & b.summery
+	iter(sum, func(idx int) bool {
+		cp.Delete(idx)
+		return true
+	})
+	return cp
+}
+
+// ComplementBitset 求两个集合的补集，返回一个新的集合
+func ComplementBitSet[T any](a, b *Bitset[T]) *Bitset[T] {
+	if a.u != b.u {
+		panic("cap must be equal")
+	}
+	// 计算 A 和 B 的补集
+	// U = A + B - (A ∩ B)
+	// = [A - (A ∩ B)] + [B - (A ∩ B)]
+	cp := a.Clone()
+	ANB := a.summery & b.summery // A ∩ B
+	iter(ANB, func(idx int) bool {
+		cp.Delete(idx)
+		return true
+	})
+	sum2 := b.summery &^ ANB // B-(A ∩ B)
+	iter(sum2, func(idx int) bool {
+		cp.Store(idx, b.cluster[idx])
+		return true
+	})
+	return cp
 }
