@@ -1,4 +1,4 @@
-package data
+package set
 
 import "github.com/min1324/sets"
 
