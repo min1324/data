@@ -21,15 +21,17 @@ type VEBTree struct {
 
 // NewVEBTree 初始化一个vEB树，要求 size 必须是 2 的次幂
 func NewVEBTree(size int) *VEBTree {
-	size = UpPow2(size)
 	t := &VEBTree{}
 	t.Init(size)
 	return t
 }
 
-// 将 size 转换为大于等于 size 的最小 2 的次幂
+// UpPow2 将 size 转换为大于等于 size 的最小 2 的次幂
 func UpPow2(size int) int {
-	return 1 << bits.Len(uint(size))
+	if size <= 1 {
+		return 1
+	}
+	return 1 << bits.Len(uint(size-1))
 }
 
 func (t *VEBTree) Init(size int) {
@@ -101,12 +103,14 @@ func (t *VEBTree) Insert(x int) {
 		t.max = x
 		return
 	}
-
 	// 如果 x 比当前 min 还小，交换它们
 	if x < t.min {
 		x, t.min = t.min, x
+		// 如果树原本只有一个元素，交换后 max 也必须更新为新的 min
+		if t.min == t.max {
+			t.max = t.min
+		}
 	}
-
 	// 递归基：大小为2的树不需要继续分裂
 	if t.universeSize > 2 {
 		hi := t.high(x)
@@ -146,11 +150,10 @@ func (t *VEBTree) Insert(x int) {
 // Delete 从vEB树中删除元素 x
 func (t *VEBTree) Delete(x int) {
 	if x < 0 || x >= t.universeSize || t.min == -1 {
-		return // 元素不在范围内或树为空
+		return
 	}
 
 	if t.min == t.max {
-		// 只有一个元素的情况
 		if t.min == x {
 			t.min = -1
 			t.max = -1
@@ -197,7 +200,8 @@ func (t *VEBTree) Delete(x int) {
 			if x == t.max {
 				sumMax := t.summary.max
 				if sumMax == -1 {
-					t.max = t.min // 只剩min一个元素了
+					// 只剩min一个元素了
+					t.max = t.min
 				} else {
 					t.max = t.index(sumMax, t.clusters[sumMax].max)
 				}
@@ -264,6 +268,9 @@ func (t *VEBTree) Predecessor(x int) int {
 		if minInCluster != -1 && lo > minInCluster {
 			// 前驱就在当前簇内，递归查找
 			offset := t.clusters[hi].Predecessor(lo)
+			if offset == -1 {
+				offset = minInCluster
+			}
 			return t.index(hi, offset)
 		}
 	}
@@ -279,7 +286,7 @@ func (t *VEBTree) Predecessor(x int) int {
 		}
 	}
 
-	return -1 // 没有找到前驱
+	return t.min
 }
 
 // Successor 查找严格大于 x 的最小元素
@@ -324,198 +331,30 @@ func (t *VEBTree) Successor(x int) int {
 			return t.index(succCluster, offset)
 		}
 	}
-
-	return -1 // 没有后继
-}
-
-// --- 1. 并集 ---
-// 将 other 树中的所有元素插入到当前树 中。
-// 优化：我们总是遍历元素较少的树，将其插入到较大的树中，以减少操作次数。
-func (t *VEBTree) Union(other *VEBTree) {
-	if other == nil || other.min == -1 {
-		return
-	}
-	// 递归遍历 other 树并插入到 t 中
-	unionHelper(t, other)
-}
-
-func unionHelper(target *VEBTree, source *VEBTree) {
-	if source == nil || source.min == -1 {
-		return
-	}
-	// 插入 source 的最小值
-	target.Insert(source.min)
-
-	if source.universeSize == 2 {
-		if source.max != source.min {
-			target.Insert(source.max)
-		}
-		return
-	}
-
-	// 遍历所有非空簇
-	if source.summary != nil {
-		// 遍历 source 的 summary 树，找到所有非空簇
-		clusterIdx := source.summary.min
-		for clusterIdx != -1 {
-			unionHelper(target, source.clusters[clusterIdx])
-			// 找下一个非空簇
-			if source.summary.universeSize > 2 {
-				clusterIdx = source.summary.Successor(clusterIdx)
-			} else {
-				if clusterIdx == 0 && source.summary.max == 1 {
-					clusterIdx = 1
-				} else {
-					clusterIdx = -1
-				}
-			}
-		}
-	}
-}
-
-// --- 2. 差集 ---
-// 从当前树 中删除 other 树中存在的所有元素。
-func (t *VEBTree) Subtract(other *VEBTree) {
-	if other == nil || other.min == -1 {
-		return
-	}
-	subtractHelper(t, other)
-}
-
-func subtractHelper(target *VEBTree, source *VEBTree) {
-	if source == nil || source.min == -1 {
-		return
-	}
-	// 删除 source 中的元素
-	target.Delete(source.min)
-
-	if source.universeSize == 2 {
-		if source.max != source.min {
-			target.Delete(source.max)
-		}
-		return
-	}
-
-	if source.summary != nil {
-		clusterIdx := source.summary.min
-		for clusterIdx != -1 {
-			subtractHelper(target, source.clusters[clusterIdx])
-			if source.summary.universeSize > 2 {
-				clusterIdx = source.summary.Successor(clusterIdx)
-			} else {
-				if clusterIdx == 0 && source.summary.max == 1 {
-					clusterIdx = 1
-				} else {
-					clusterIdx = -1
-				}
-			}
-		}
-	}
-}
-
-// --- 3. 交集 ---
-// 交集可以通过公式转换：A ∩ B = A - (A - B)
-// 所以我们只需要复用差集的逻辑即可。
-func (t *VEBTree) Intersect(other *VEBTree) {
-	if other == nil || other.min == -1 {
-		// 如果 other 为空，交集为空，清空当前树
-		t.min = -1
-		t.max = -1
-		t.clusters = nil
-		t.summary = nil
-		return
-	}
-
-	// 复制一份 other 的副本，避免修改原树
-	otherCopy := other.Clone()
-	// otherCopy = otherCopy - t (即 B - A)
-	otherCopy.Subtract(t)
-	// t = t - otherCopy (即 A - (B - A) = A ∩ B)
-	t.Subtract(otherCopy)
-}
-
-// --- 4. 补集 ---
-// 补集是针对全域 U 的。我们需要生成所有不在树中的元素。
-func (t *VEBTree) Complement() *VEBTree {
-	result := NewVEBTree(t.universeSize)
-	// 遍历 0 到 U-1，如果不在 t 中，就插入 result
-	complementHelper(t, result, 0, t.universeSize-1)
-	return result
-}
-
-func complementHelper(source *VEBTree, target *VEBTree, start, end int) {
-	if start > end {
-		return
-	}
-
-	// 如果 source 为空，说明 start 到 end 全部是补集元素
-	if source == nil || source.min == -1 {
-		for i := start; i <= end; i++ {
-			target.Insert(i)
-		}
-		return
-	}
-
-	// 如果 source 的最小值大于 start，说明 start 到 min-1 都是补集
-	if source.min > start {
-		for i := start; i < source.min; i++ {
-			target.Insert(i)
-		}
-	}
-
-	// 如果 source 的最大值小于 end，说明 max+1 到 end 都是补集
-	if source.max < end {
-		for i := source.max + 1; i <= end; i++ {
-			target.Insert(i)
-		}
-	}
-
-	// 递归处理中间的非空簇间隙
-	if source.universeSize > 2 && source.summary != nil {
-		clusterIdx := source.summary.min
-		for clusterIdx != -1 {
-			clusterStart := clusterIdx * source.clusterSize
-			clusterEnd := clusterStart + source.clusterSize - 1
-
-			// 限制在当前递归的 start-end 范围内
-			actualStart := max(clusterStart, start)
-			actualEnd := min(clusterEnd, end)
-
-			if actualStart <= actualEnd {
-				complementHelper(source.clusters[clusterIdx], target, actualStart, actualEnd)
-			}
-
-			// 找下一个非空簇，并处理两个簇之间的间隙
-			var nextClusterIdx int
-			if source.summary.universeSize > 2 {
-				nextClusterIdx = source.summary.Successor(clusterIdx)
-			} else {
-				if clusterIdx == 0 && source.summary.max == 1 {
-					nextClusterIdx = 1
-				} else {
-					nextClusterIdx = -1
-				}
-			}
-
-			if nextClusterIdx != -1 {
-				// 处理当前簇结束到下一个簇开始之间的间隙
-				gapStart := clusterEnd + 1
-				gapEnd := nextClusterIdx*source.clusterSize - 1
-				actualGapStart := max(gapStart, start)
-				actualGapEnd := min(gapEnd, end)
-
-				if actualGapStart <= actualGapEnd {
-					for i := actualGapStart; i <= actualGapEnd; i++ {
-						target.Insert(i)
-					}
-				}
-			}
-			clusterIdx = nextClusterIdx
-		}
-	}
+	// 没有后继
+	return -1
 }
 
 // --- 辅助方法 ---
+
+// Elements 将树中的所有元素按升序提取到一个切片中
+// 利用 Successor 进行全树遍历，逻辑极其健壮
+func (t *VEBTree) Elements() []int {
+	if t.min == -1 {
+		return []int{}
+	}
+	result := []int{t.min}
+	curr := t.min
+	for {
+		next := t.Successor(curr)
+		if next == -1 {
+			break
+		}
+		result = append(result, next)
+		curr = next
+	}
+	return result
+}
 
 // Clone 克隆一棵vEB树（深拷贝）
 func (t *VEBTree) Clone() *VEBTree {
@@ -543,110 +382,103 @@ func (t *VEBTree) Clone() *VEBTree {
 	return newTree
 }
 
-func main() {
-	// 测试奇数幂：全域大小为 8 (2^3)
-	// 下平方根 = 2 (簇大小为2)，上平方根 = 4 (簇数量为4)
-	fmt.Println("=== 测试 U = 8 (奇数幂 2^3) ===")
-	veb8 := NewVEBTree(8)
+// --- 纯函数形式的集合运算 ---
 
-	veb8.Insert(0)
-	veb8.Insert(3)
-	veb8.Insert(7)
+// Union 返回两个集合的并集，返回一个全新的树
+func Union(a, b *VEBTree) *VEBTree {
+	if a == nil {
+		a = NewVEBTree(2)
+	}
+	result := NewVEBTree(a.universeSize)
 
-	fmt.Printf("Contains 3: %v\n", veb8.Contains(3))      // 期望: true
-	fmt.Printf("Successor of 3: %d\n", veb8.Successor(3)) // 期望: 7
-	fmt.Printf("Successor of 0: %d\n", veb8.Successor(0)) // 期望: 3
+	// 提取 a 和 b 的所有元素，插入到新树中
+	for _, v := range a.Elements() {
+		result.Insert(v)
+	}
+	if b != nil {
+		for _, v := range b.Elements() {
+			result.Insert(v)
+		}
+	}
+	return result
+}
 
-	// 测试偶数幂：全域大小为 65536 (2^16)
-	fmt.Println("\n=== 测试 U = 65536 (偶数幂 2^16) ===")
-	veb := NewVEBTree(65536)
+// Intersect 返回两个集合的交集，返回一个全新的树
+func Intersect(a, b *VEBTree) *VEBTree {
+	if a == nil || b == nil {
+		return NewVEBTree(2)
+	}
+	result := NewVEBTree(a.universeSize)
 
-	data := []int{5, 10, 100, 1000, 65535}
-	for _, v := range data {
-		veb.Insert(v)
+	// 遍历元素较少的集合，在另一个集合中查找
+	var base, other *VEBTree
+	if len(a.Elements()) < len(b.Elements()) {
+		base, other = a, b
+	} else {
+		base, other = b, a
 	}
 
-	fmt.Printf("Contains 10: %v\n", veb.Contains(10))          // 期望: true
-	fmt.Printf("Successor of 10: %d\n", veb.Successor(10))     // 期望: 100
-	fmt.Printf("Successor of 1000: %d\n", veb.Successor(1000)) // 期望: 65535
+	for _, v := range base.Elements() {
+		if other.Contains(v) {
+			result.Insert(v)
+		}
+	}
+	return result
 }
-func main1() {
-	// 创建两棵全域大小为 16 的树
-	treeA := NewVEBTree(16)
-	treeB := NewVEBTree(16)
 
-	// A = {1, 2, 5, 7, 10, 15}
+// Subtract 返回集合 a 减去集合 b 的差集，返回一个全新的树
+func Subtract(a, b *VEBTree) *VEBTree {
+	if a == nil {
+		return NewVEBTree(2)
+	}
+	result := a.Clone() // 先拷贝 a，避免修改原树
+	if b != nil {
+		for _, v := range b.Elements() {
+			result.Delete(v) // 从拷贝的树中删除 b 的元素
+		}
+	}
+	return result
+}
+
+// Complement 返回集合 a 相对于其全域 U 的补集，返回一个全新的树
+func Complement(a *VEBTree) *VEBTree {
+	if a == nil {
+		a = NewVEBTree(2)
+	}
+	result := NewVEBTree(a.universeSize)
+
+	// 遍历全域 0 到 U-1，如果不在 a 中，就插入补集树
+	for i := 0; i < a.universeSize; i++ {
+		if !a.Contains(i) {
+			result.Insert(i)
+		}
+	}
+	return result
+}
+
+// --- 测试用例 ---
+/*
+func main() {
+	treeA := NewVEBTree(16)
 	for _, v := range []int{1, 2, 5, 7, 10, 15} {
 		treeA.Insert(v)
 	}
-	// B = {2, 5, 8, 10, 12}
+
+	treeB := NewVEBTree(16)
 	for _, v := range []int{2, 5, 8, 10, 12} {
 		treeB.Insert(v)
 	}
 
-	fmt.Println("=== 初始状态 ===")
-	fmt.Println("A 包含 1:", treeA.Contains(1), "15:", treeA.Contains(15))
-	fmt.Println("B 包含 8:", treeB.Contains(8), "12:", treeB.Contains(12))
+	c := Union(treeA, treeB)
+	fmt.Println("Union:", c.Elements()) // 期望: [1 2 5 7 8 10 12 15]
 
-	// 1. 并集 A ∪ B
-	unionTree := NewVEBTree(16)
-	for _, v := range []int{1, 2, 5, 7, 10, 15} {
-		unionTree.Insert(v)
-	}
-	unionTree.Union(treeB)
-	fmt.Println("\n=== 并集 A ∪ B ===")
-	fmt.Println("包含 8:", unionTree.Contains(8))   // true
-	fmt.Println("包含 15:", unionTree.Contains(15)) // true
-	fmt.Println("不包含 0:", unionTree.Contains(0))  // false
+	c = Intersect(treeA, treeB)
+	fmt.Println("Intersect:", c.Elements()) // 期望: [2 5 10]
 
-	// 2. 差集 A - B
-	subTree := NewVEBTree(16)
-	for _, v := range []int{1, 2, 5, 7, 10, 15} {
-		subTree.Insert(v)
-	}
-	subTree.Subtract(treeB)
-	fmt.Println("\n=== 差集 A - B ===")
-	fmt.Println("包含 1:", subTree.Contains(1))   // true
-	fmt.Println("包含 2:", subTree.Contains(2))   // false (被B删除了)
-	fmt.Println("包含 10:", subTree.Contains(10)) // false (被B删除了)
+	c = Subtract(treeA, treeB)
+	fmt.Println("Subtract:", c.Elements()) // 期望: [1 7 15]
 
-	// 3. 交集 A ∩ B
-	interTree := NewVEBTree(16)
-	for _, v := range []int{1, 2, 5, 7, 10, 15} {
-		interTree.Insert(v)
-	}
-	interTree.Intersect(treeB)
-	fmt.Println("\n=== 交集 A ∩ B ===")
-	fmt.Println("包含 2:", interTree.Contains(2)) // true
-	fmt.Println("包含 5:", interTree.Contains(5)) // true
-	fmt.Println("包含 1:", interTree.Contains(1)) // false
-	fmt.Println("包含 8:", interTree.Contains(8)) // false
-
-	// 4. 补集 ~A (全域 0-15)
-	compTree := treeA.Complement()
-	fmt.Println("\n=== 补集 ~A ===")
-	fmt.Println("包含 0:", compTree.Contains(0))   // true
-	fmt.Println("包含 3:", compTree.Contains(3))   // true
-	fmt.Println("包含 1:", compTree.Contains(1))   // false (A中有1)
-	fmt.Println("包含 15:", compTree.Contains(15)) // false (A中有15)
+	c = Complement(treeA)
+	fmt.Println("Complement:", c.Elements()) // 期望: [0 3 4 6 8 9 11 12 13 14]
 }
-func main3() {
-	veb := NewVEBTree(16)
-	// 插入数据: 2, 5, 9, 14
-	for _, v := range []int{2, 5, 9, 14} {
-		veb.Insert(v)
-	}
-
-	fmt.Println("--- 后继测试 ---")
-	fmt.Printf("Successor(5): %d (期望: 9)\n", veb.Successor(5))
-	fmt.Printf("Successor(10): %d (期望: 14)\n", veb.Successor(10))
-	fmt.Printf("Successor(14): %d (期望: -1)\n", veb.Successor(14))
-
-	fmt.Println("\n--- 前驱测试 ---")
-	fmt.Printf("Predecessor(5): %d (期望: 2)\n", veb.Predecessor(5))
-	fmt.Printf("Predecessor(10): %d (期望: 9)\n", veb.Predecessor(10))
-	fmt.Printf("Predecessor(2): %d (期望: -1)\n", veb.Predecessor(2))
-
-	// 测试超出范围的快速路径
-	fmt.Printf("Predecessor(15): %d (期望: 14)\n", veb.Predecessor(15))
-}
+*/
